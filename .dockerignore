@@ -11,3 +11,5 @@ workspace/*
 !workspace/sales.csv
 !workspace/shipping.txt
 !workspace/policy.md
+!alembic.ini
+!migrations/

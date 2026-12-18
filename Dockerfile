@@ -6,6 +6,8 @@ COPY pyproject.toml uv.lock README.md ./
 RUN uv sync --locked --no-dev --no-install-project
 COPY core core
 COPY service service
+COPY alembic.ini .
+COPY migrations migrations
 COPY ui.py .
 COPY workspace /app/workspace
 ENV PATH="/app/.venv/bin:$PATH" HOME=/tmp PYTHONDONTWRITEBYTECODE=1

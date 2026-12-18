@@ -1,0 +1,192 @@
+{
+  "mode": "offline",
+  "database": "PostgreSQL 15",
+  "idempotency": {
+    "submissions": 5,
+    "unique_ids": 1,
+    "changed_request_http": 409
+  },
+  "killed_at": "tool_saved",
+  "api_restarted": true,
+  "recovered": {
+    "id": "ca2f65a1-2893-49ff-892d-d6499b88f588",
+    "status": "succeeded",
+    "attempt_count": 2,
+    "tool_calls": 1,
+    "model_requests": 2,
+    "turn": 2,
+    "events": [
+      {
+        "kind": "queued",
+        "seq": 1,
+        "at": "2026-12-18T10:00:22.510658+00:00",
+        "attempt": 0
+      },
+      {
+        "kind": "claimed",
+        "token": 1,
+        "seq": 2,
+        "at": "2026-12-18T10:00:22.703947+00:00",
+        "attempt": 1
+      },
+      {
+        "kind": "model",
+        "step": 1,
+        "seq": 3,
+        "at": "2026-12-18T10:00:22.736219+00:00",
+        "attempt": 1
+      },
+      {
+        "kind": "tool_start",
+        "step": 1,
+        "logical_id": "worker:1:0",
+        "seq": 4,
+        "at": "2026-12-18T10:00:30.749929+00:00",
+        "attempt": 1
+      },
+      {
+        "kind": "tool_end",
+        "step": 1,
+        "logical_id": "worker:1:0",
+        "status": "ok",
+        "seq": 5,
+        "at": "2026-12-18T10:00:30.761601+00:00",
+        "attempt": 1
+      },
+      {
+        "kind": "lease_expired",
+        "seq": 6,
+        "at": "2026-12-18T10:00:34.459272+00:00",
+        "attempt": 1
+      },
+      {
+        "kind": "claimed",
+        "token": 2,
+        "seq": 7,
+        "at": "2026-12-18T10:00:34.459272+00:00",
+        "attempt": 2
+      },
+      {
+        "kind": "model",
+        "step": 2,
+        "seq": 8,
+        "at": "2026-12-18T10:00:34.491550+00:00",
+        "attempt": 2
+      },
+      {
+        "kind": "answer",
+        "step": 2,
+        "seq": 9,
+        "at": "2026-12-18T10:00:34.497021+00:00",
+        "attempt": 2
+      },
+      {
+        "kind": "succeeded",
+        "reason": "final_answer",
+        "seq": 10,
+        "at": "2026-12-18T10:00:42.505402+00:00",
+        "attempt": 2
+      }
+    ]
+  },
+  "controls": {
+    "id": "94201cda-0589-45ff-9e84-0081d9a17ee8",
+    "status": "cancelled",
+    "attempt_count": 2,
+    "tool_calls": 1,
+    "model_requests": 2,
+    "turn": 2,
+    "events": [
+      {
+        "kind": "queued",
+        "seq": 1,
+        "at": "2026-12-18T09:54:04.171347+00:00",
+        "attempt": 0
+      },
+      {
+        "kind": "claimed",
+        "token": 1,
+        "seq": 2,
+        "at": "2026-12-18T09:54:04.195169+00:00",
+        "attempt": 1
+      },
+      {
+        "kind": "model",
+        "step": 1,
+        "seq": 3,
+        "at": "2026-12-18T09:54:04.221386+00:00",
+        "attempt": 1
+      },
+      {
+        "kind": "tool_start",
+        "step": 1,
+        "logical_id": "worker:1:0",
+        "seq": 4,
+        "at": "2026-12-18T09:54:12.236221+00:00",
+        "attempt": 1
+      },
+      {
+        "kind": "tool_end",
+        "step": 1,
+        "logical_id": "worker:1:0",
+        "status": "ok",
+        "seq": 5,
+        "at": "2026-12-18T09:54:12.256604+00:00",
+        "attempt": 1
+      },
+      {
+        "kind": "pause_requested",
+        "seq": 6,
+        "at": "2026-12-18T09:54:15.661788+00:00",
+        "attempt": 1
+      },
+      {
+        "kind": "paused",
+        "reason": "paused",
+        "seq": 7,
+        "at": "2026-12-18T09:54:20.271195+00:00",
+        "attempt": 1
+      },
+      {
+        "kind": "queued",
+        "seq": 8,
+        "at": "2026-12-18T09:54:27.779936+00:00",
+        "attempt": 1
+      },
+      {
+        "kind": "claimed",
+        "token": 2,
+        "seq": 9,
+        "at": "2026-12-18T09:54:27.960130+00:00",
+        "attempt": 2
+      },
+      {
+        "kind": "model",
+        "step": 2,
+        "seq": 10,
+        "at": "2026-12-18T09:54:27.968688+00:00",
+        "attempt": 2
+      },
+      {
+        "kind": "answer",
+        "step": 2,
+        "seq": 11,
+        "at": "2026-12-18T09:54:27.971714+00:00",
+        "attempt": 2
+      },
+      {
+        "kind": "cancel_requested",
+        "seq": 12,
+        "at": "2026-12-18T09:54:29.150696+00:00",
+        "attempt": 2
+      },
+      {
+        "kind": "cancelled",
+        "reason": "cancelled",
+        "seq": 13,
+        "at": "2026-12-18T09:54:35.979276+00:00",
+        "attempt": 2
+      }
+    ]
+  }
+}

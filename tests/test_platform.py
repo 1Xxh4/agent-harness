@@ -2,17 +2,16 @@ import json
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
 from core.model import ModelError, Reply
-from service.api import create_app
 from service.config import RequestBudget
 from service.events import Previews
+from tests.runtime_client import RuntimeClient
 
 
 def test_sse(tmp_path, monkeypatch):
     monkeypatch.delenv("MODEL", raising=False)
-    with TestClient(create_app(f"sqlite:///{tmp_path}/test.db")) as c:
+    with RuntimeClient(f"sqlite:///{tmp_path}/test.db") as c:
         assert (
             c.post(
                 "/tasks", json={"prompt": "go", "model_alias": "missing"}
@@ -66,7 +65,7 @@ def test_csv_task(tmp_path, monkeypatch):
             )
 
     monkeypatch.setenv("WORKSPACE_ROOT", str(Path("workspace").resolve()))
-    with TestClient(create_app(f"sqlite:///{tmp_path}/demo.db", Script())) as c:
+    with RuntimeClient(f"sqlite:///{tmp_path}/demo.db", Script()) as c:
         key = c.post("/tasks", json={"prompt": "分析"}).json()["id"]
         task = c.get("/tasks/" + key).json()
         assert task["result"] == "1250.00"
@@ -89,7 +88,7 @@ def test_aliases(tmp_path, monkeypatch):
         return Reply(role="assistant", content=self.model)
 
     monkeypatch.setattr(ModelClient, "infer", fake)
-    with TestClient(create_app(f"sqlite:///{tmp_path}/demo.db")) as c:
+    with RuntimeClient(f"sqlite:///{tmp_path}/demo.db") as c:
         assert c.get("/health").json()["models"] == ["first", "second"]
         for name in ("second", "first"):
             key = c.post("/tasks", json={"prompt": "hi", "model_alias": name}).json()[

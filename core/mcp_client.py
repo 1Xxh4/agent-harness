@@ -69,6 +69,7 @@ def convert(items):
                 partial(sync_call, item.name),
                 "mcp.add",
                 16,
+                replay_safe=True,
             )
         )
     if not result:

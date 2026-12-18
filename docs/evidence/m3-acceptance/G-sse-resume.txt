@@ -1,0 +1,23 @@
+id: 4
+event: trace
+data: {"kind": "tool_start", "step": 1, "name": "add", "call_id": "17a81aaf518e6ef0be37028c", "reused": false, "logical_id": "worker:1:0", "agent": "worker", "seq": 4, "at": "2026-12-18T15:04:26.267928+00:00", "model_alias": "offline", "attempt": 1, "since_start_ms": 8145}
+
+id: 5
+event: trace
+data: {"kind": "tool_end", "step": 1, "name": "add", "call_id": "17a81aaf518e6ef0be37028c", "reused": false, "logical_id": "worker:1:0", "status": "ok", "elapsed_ms": 30, "agent": "worker", "seq": 5, "at": "2026-12-18T15:04:26.295936+00:00", "model_alias": "offline", "attempt": 1, "since_start_ms": 8173, "result": 42}
+
+id: 6
+event: trace
+data: {"kind": "model", "step": 2, "bytes": 3184, "agent": "worker", "seq": 6, "at": "2026-12-18T15:04:34.306610+00:00", "model_alias": "offline", "attempt": 1, "since_start_ms": 16184}
+
+id: 7
+event: trace
+data: {"kind": "answer", "step": 2, "agent": "worker", "seq": 7, "at": "2026-12-18T15:04:34.314974+00:00", "model_alias": "offline", "attempt": 1, "since_start_ms": 16192}
+
+id: 8
+event: trace
+data: {"kind": "succeeded", "reason": "final_answer", "seq": 8, "at": "2026-12-18T15:04:42.320460+00:00", "model_alias": "offline", "attempt": 1, "since_start_ms": 24197}
+
+event: end
+data: succeeded
+

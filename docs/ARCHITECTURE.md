@@ -136,7 +136,7 @@ flowchart LR
 
 设计选择均待相应阶段确认。先用 PostgreSQL 处理任务领取和租约，避免额外队列。若实测争锁或延迟超出事先约定的目标，再评估独立消息系统。
 
-## M2 现行架构与运行边界
+## M2 运行边界（历史快照）
 
 本节优先于前文 M1 快照和远期草案。保留同步 Agent.run 与 HTTPX。FastAPI 在同进程后台执行，未增加任务队列、恢复机制或数据库迁移。
 
@@ -186,3 +186,52 @@ sequenceDiagram
 ### 事件与隐私
 
 GET /tasks/{key}/events 使用 SSE 顺序号和 Last-Event-ID 续读，结束时返回 end，客户端收到后应关闭连接。数据库保存结构化事件和工具返回内容，当前单用户模式下所有可访问 API 的人均能查到。禁止使用含个人信息或密钥的工作区。模型临时文本只放在进程内，每任务保留最后 16000 字符，最多 64 个任务，新一轮和任务结束时清理。UI 轮询详情，独立 SSE 提供结构化事件，不重放临时文本。
+
+## M3 当前运行架构
+
+本节取代上面的 M1、M2 运行方式。前面的远期图包含尚未实施的阶段。`service/api.py` 只提交、控制和读取。`service/worker.py` 执行模型和工具。两者共享 PostgreSQL 和数据密钥，通信不依赖进程内对象。CLI 仍可独立执行。Alembic 版本 0001 创建 5 张 runtime 表，原 harness_tasks 保持只读历史，不参与查询领取条件。
+
+```mermaid
+flowchart LR
+    UI["Streamlit"] --> API["FastAPI"]
+    API --> Q["PostgreSQL 队列与控制请求"]
+    W["Worker 按槽领取"] --> Q
+    W --> A["Agent.run"]
+    A --> M["模型或工具"]
+    A --> J["Journal 原子保存"]
+    J --> Q
+    Q --> E["顺序事件与流式预览"]
+    E --> API
+```
+
+### 状态转换
+
+当前状态由持有任务行锁的事务修改。下表列出可达变化。未列出的外部控制返回 409，找不到或旧任务返回 404。相同动作在目标状态重复时不生成新事件。已终止的任务不能再次领取。
+
+| 当前 | 可到达状态与条件 |
+|---|---|
+| 新建 | queued，输入密文、请求指纹和初始事件同时提交 |
+| queued | running 领取，paused 暂停，cancelled 取消，failed 到期 |
+| recovery_pending | 到达 available_at 转 running，亦可 paused、cancelled，超期 failed |
+| running | pause_requested、cancel_requested、succeeded、failed、recovery_pending、reconciliation_required。租约接管仍为 running，代次增加 |
+| pause_requested | 安全点 paused，取消升级为 cancel_requested，过期或永久错误 failed，副作用不明 reconciliation_required |
+| paused | resume 转 queued，cancel 转 cancelled，期限耗尽 failed |
+| cancel_requested | 安全点 cancelled，无法判断外部副作用时 reconciliation_required |
+| succeeded、failed、cancelled、reconciliation_required | 调度终态。最后一种须人工核实目标端，未开放自动重放或强制结案接口 |
+
+已 running 或等待领取时重复 resume 不做事。pause_requested 不能直接 resume，等 paused 后恢复。重复 cancel 在 cancel_requested 和 cancelled 返回原状态。控制请求与完成争用相同行锁，提交完成在先则取消被拒，否则先处理取消。请求等待不保证撤销在途调用。暂停和排队都计入总期限。
+
+### 事务与一致性
+
+1. 任务表保存 UTC 创建与更新时间、deadline、领取代次、执行计数、重试及可用时间。数据库唯一约束保护幂等键摘要。使用独立请求 HMAC 比较规范化后的输入、所选模型、复核、期限。无键每次新建，键在本库范围唯一，内容清理后仍保留索引和指纹。
+2. PostgreSQL `FOR UPDATE SKIP LOCKED` 跳过已锁记录。每次领取同事务新增 TaskAttempt、递增 fencing_token、写入租约。心跳每租期的三分之一续约。每个写事务先锁行校验 Worker、代次、状态和数据库时间，结束再检查到期。外部调用在事务提交后运行。租约只能防止过期写回，不能撤销外部操作。
+3. 最新检查点保存角色、提示、消息、剩余调用批次、已处理结果缓存、错误、回合及工具游标。任务表是全局预算来源。调用前预扣，返回后将结果和检查点、工具账本与事件一次提交。角色切换时保存下一角色输入，旧角色完成记录保留在账本。逻辑键为任务 ID、角色、回合和批内序号，真实模型调用 ID 在密文消息中，事件和工具表使用指纹关联。
+4. 工具意图 pending 随模型结果创建，执行前 executing，确认后 succeeded 或 failed。失联时允许显式声明 replay_safe 的只读工具再读，或用 keyed_run 将相同逻辑键传给提供去重契约的目标。目标端必须真正支持去重。未确认的普通写操作转 unknown 并停止。没有跨外部系统的 exactly-once 保证。
+5. 调度模式关闭 HTTPX 内层重试。连接建立失败、429、503 按均匀随机 0.5 至 1 秒乘 2 的已重试次数次方退避。异常接管与暂时错误共享 3 次恢复预算，租约已过期的任务可立即接管。最多 6 次模型请求（复核共 12 次）、12 次工具请求。总期限 1 至 3600 秒，默认 180。读超时等不明模型结果失败并记录 possible_duplicate_cost。进程丢失且模型结果未保存时允许限额内重新请求并打同样标记。
+6. task_id 与 seq 为事件复合主键。SSE 从 Last-Event-ID 之后读取，5 秒心跳。UI 轮询同一数据库快照。临时文本在数据库中加密限长覆盖，最多每 250 毫秒更新一次，不作为持久 token 事件重放。
+
+### 数据安全与停止条件
+
+`service/protection.py` 使用 AES-256-GCM、随机 nonce 和绑定任务/用途的附加认证数据。密钥由环境注入。输入只在加密检查点，答案、预览和工具结果单独加密，SQLAlchemy 隐藏绑定参数。API 不提供输入、原始工具参数或检查点正文，文本检索和读取结果只展示轨迹。最终回答、流式内容和允许展示的结构化结果仍可能含业务数据，只适合受信本地使用。
+
+终态后 24 小时停止提供内容。在线 Worker 在循环间隔约 30 秒扫描并按批清空过期密文。停机、积压可能延后物理清理。事件元数据、尝试、幂等摘要和旧库历史继续保留，备份另行管理。密钥丢失无法恢复。出现密文损坏、配置不一致、恢复预算耗尽或外部写结果未知时停止自动推进。

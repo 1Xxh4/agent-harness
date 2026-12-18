@@ -183,6 +183,10 @@ class ModelClient:
             raise ModelError("model_timeout") from None
         except httpx.HTTPStatusError as exc:
             raise ModelError(f"model_http_{exc.response.status_code}") from None
+        except httpx.ConnectError:
+            raise ModelError(
+                "model_connect" if getattr(self, "durable", False) else "model_network"
+            ) from None
         except httpx.RequestError:
             raise ModelError("model_network") from None
         except (

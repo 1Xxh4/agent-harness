@@ -55,3 +55,26 @@ Streamlit AppTest 修正相对路径后通过。MCP stdio 子进程实测通过�
 - 默认 55 项通过、2 项 Docker 跳过。开启 Docker 共 57 项通过，含原 27 项及 30 项新增，真实调用不计入 pytest。Starlette TestClient 仍有一条弃用警告。Ruff、格式与 uv 锁校验通过。
 - Compose 重新构建启动通过，UI 健康端点正常。API 容器发现 7 个工具、仅含 3 个工作区样例。离线 POST 任务 b7428b46-92ab-474d-b153-5f2501c8d5cc 返回 42，数据库同 ID 有 5 条事件，验证 SSE 从第 4 条后续读到终态。此轮没有从容器调用真实供应商。
 - 运行时仍依赖当前进程，未提供恢复、多租户或自动业务正确性保证。尚未验证远端 CI、另一种真实模型或通用外部 MCP。停在 M2 人工验收。
+
+## M3 开发验证
+
+在 feat/m3-durable-runtime 从 12bc9cf 开始。M2 原 57 项与 Ruff 基线通过。引入 Alembic 与 AES-GCM，在隔离 PostgreSQL 15 上验证空库与 M2 历史库迁移、回退、并发领取、接管与幂等。11 项恢复与控制用例通过，包括模拟崩溃窗口和受控写操作待核对。原 M2 API 测试现在显式调用 Worker，保留原业务断言，新增的队列事件单独验证。未调用外部计费模型。
+
+### M3 最终本地证据，待人工验收
+
+- 原分支 main 基线 12bc9cf，本地分支 feat/m3-durable-runtime。开启 M3_TEST_URL 和 CHECK_DOCKER=1 后，88 项通过，含原 57 项和新增 31 项。Starlette TestClient 有 1 条 HTTPX 弃用警告。Ruff、格式、uv lock 和依赖兼容检查通过。CI 工作流加入 PostgreSQL 服务，尚未推送，未验证远端运行。
+- Alembic 0001 在独立 M3 Compose 新卷运行。另以 pg_dump 只读复制现有 M2 的 2 条记录到临时内存 PostgreSQL 15，升级、降级、再升级逐行摘要一致，进入新队列 0 条。未对原数据库执行迁移。
+- 独立进程测试中用 SIGKILL 终止保存了工具结果的 Worker，退出码 -9，新进程恢复后工具只执行一次。独立两个进程运行 8 个任务，两个领取者均有记录，8 个成功，各一次领取。
+- 最终 Docker 镜像复测见 [M3 脱敏事件](evidence/m3-recovery.json)。同键提交 5 次仅返回任务 ca2f65a1-2893-49ff-892d-d6499b88f588，改请求返回 409。在 tool_saved 杀掉持有者并重启 API。另一 Worker 接管，最终结果 42，attempt_count=2，fencing_token=2，tool_calls=1。SQL 确认仅一条 worker:1:0 成功记录。Last-Event-ID=5 从 6 继续。原 Worker 已重启。
+- 通过 ego lite 在 18503 提交 94201cda-0589-45ff-9e84-0081d9a17ee8，实际点击暂停、恢复和取消。页面、API 和 PostgreSQL 均为 cancelled，两次尝试、一次工具、13 条有序事件。另一次幂等验证 dae122d3-c8d4-49c3-9766-82b99e1c2c89 最终 succeeded。
+- 此轮使用真实 PostgreSQL、操作系统进程、浏览器与 Docker，推理为离线或测试模型。副作用工具是受控测试替身。未验证真实计费模型中断、外部支付、跨机故障和远端 CI，不保证任意外部操作精确执行一次。
+
+## 2026-12-18 M3 人工验收进行中
+
+本轮报告见 [M3_ACCEPTANCE](M3_ACCEPTANCE.md)。A 通过，F 接口与 G 游标验证通过，H 隔离库迁移专项 3 项通过。浏览器控制权被用户接管，其余人工场景阻塞。发现 API 与 Worker 模型配置不一致，已分别重建并核实离线。在线调用费用未知。等待所有者确认及后续人工验收，尚未签收。
+
+### 2026-12-18 M3 所有者已签收
+
+项目所有者确认完成人工核验，授权发布 M3 基线。原验收记录中的 BLOCKED、失败和配置异常均保留，详见 [M3 验收报告](M3_ACCEPTANCE.md)。未新增截图或推断逐项人工结果。
+
+Codex 独立复跑 M1 至 M3 全量测试，使用临时 PostgreSQL 15 和 Docker。88 项通过，0 失败，0 跳过，1 条弃用警告。包括迁移、双 Worker 争抢与进程强制终止恢复。Ruff、格式、uv 锁文件和依赖兼容检查通过。未发起真实计费模型调用。M4 尚未开始。
