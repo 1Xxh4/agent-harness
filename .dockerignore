@@ -1,0 +1,13 @@
+*
+!core/
+!service/
+!ui.py
+!uv.lock
+!pyproject.toml
+!README.md
+**/__pycache__/
+!workspace/
+workspace/*
+!workspace/sales.csv
+!workspace/shipping.txt
+!workspace/policy.md
