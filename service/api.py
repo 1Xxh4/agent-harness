@@ -1,25 +1,23 @@
+"""Submission and observation only. Execution belongs to service.worker."""
+
 import json
 import os
 import time
 from contextlib import asynccontextmanager
-from datetime import datetime
-from pathlib import Path
-from uuid import uuid4
+from typing import Literal
 
-from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi import FastAPI, Header, HTTPException
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import text
+from sqlalchemy import inspect, select, text
 
-from core.mcp_client import discover
-from core.model import ModelError
-from core.runtime import Agent, Limit, Offline
-from core.team import collaborate
-from core.tools import ADD, Registry, ToolError
-from core.workspace import TEXT_STATS, workspace_tools
-from service.config import configured
-from service.events import Previews
-from service.store import Base, Store
+from service.config import resources
+from service.protection import Vault
+from service.schema import Checkpoint, Task, TaskEvent, ToolExecution
+from service.store import Store
+from service.store import Task as Legacy
+from service.tasks import FINAL, Conflict, Queue, clock, utc
 
 
 class Request(BaseModel):
@@ -27,153 +25,209 @@ class Request(BaseModel):
     prompt: str = Field(min_length=1, max_length=4000)
     review: bool = False
     model_alias: str | None = None
+    deadline_seconds: int = Field(default=180, ge=1, le=3600, strict=True)
 
 
-class Summary(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    id: str
-    status: str
-    created: datetime
+def summary(t):
+    return {"id": t.task_id, "status": t.status, "created": utc(t.created_at)}
 
 
-class Detail(Summary):
-    result: str | None
-    error: str | None
-    events: list[dict]
-    preview: str = ""
+def legacy_summary(t):
+    return {"id": t.id, "status": t.status, "created": utc(t.created), "legacy": True}
 
 
-def create_app(url=None, model=None):
-    store = Store(url or os.getenv("DATABASE_URL", "sqlite:///harness.db"))
-    previews = Previews()
-    catalog = {"injected": model} if model is not None else configured()
-    live = bool(catalog)
-    if not live:
-        catalog = {"offline": Offline()}
-    tools = [ADD, TEXT_STATS]
-    permissions = {"compute"}
-    if os.getenv("WORKSPACE_ROOT"):
-        root = Path(os.environ["WORKSPACE_ROOT"])
-        if (
-            not root.is_absolute()
-            or root == Path("/")
-            or not root.is_dir()
-            or root.resolve() != root
-        ):
-            raise ValueError("invalid_workspace")
-        tools.extend(workspace_tools(root))
-        permissions.add("workspace.read")
-
+def create_app(url=None, model=None, *, vault=None):
     @asynccontextmanager
-    async def lifespan(app):
-        registered = list(tools)
-        if os.getenv("ENABLE_MCP") == "1":
-            registered.extend(await discover())
-            permissions.add("mcp.add")
-        app.state.registry = Registry(*registered, permissions=frozenset(permissions))
-        Base.metadata.create_all(store.engine)
+    async def lifespan(api):
+        store = Store(url or os.environ["DATABASE_URL"])
         try:
+            if store.engine.dialect.name != "postgresql" and url is None:
+                raise RuntimeError("PostgreSQL required")
+            queue = Queue(store, vault or Vault())
+            inspector = inspect(store.engine)
+            if not inspector.has_table("runtime_tasks"):
+                raise RuntimeError("run alembic upgrade head")
+            api.state.legacy = inspector.has_table("harness_tasks")
+            api.state.queue = queue
+            api.state.models, api.state.registry = await resources(model)
             yield
         finally:
             store.engine.dispose()
 
     api = FastAPI(lifespan=lifespan)
 
-    def execute(key, request):
-        store.change(key, status="running")
+    @api.exception_handler(RequestValidationError)
+    async def invalid(request, exc):
+        return JSONResponse(status_code=422, content={"detail": "invalid_request"})
 
-        start = time.monotonic()
-        alias = request.model_alias or next(iter(catalog))
-        selected = catalog[alias]
-
-        def emit(event):
-            if event["kind"] == "model":
-                previews.clear(key)
-            store.change(
-                key,
-                event={
-                    **event,
-                    "model_alias": alias,
-                    "since_start_ms": round((time.monotonic() - start) * 1000),
-                },
-            )
-
-        try:
-            worker = Agent(selected, api.state.registry)
-            if request.review:
-                result = collaborate(
-                    worker, Agent(selected, Registry()), request.prompt, emit
-                )
-            else:
-                result = worker.run(
-                    request.prompt, emit, delta=lambda part: previews.append(key, part)
-                )
-        except Exception as exc:  # noqa: BLE001 - redact internal failures
-            reason = (
-                str(exc)
-                if isinstance(exc, (ModelError, Limit, ToolError))
-                else "internal_error"
-            )
-            emit({"kind": "failed", "reason": reason})
-            store.change(key, status="failed", error=reason)
-        else:
-            store.change(key, status="succeeded", result=result)
-        finally:
-            previews.clear(key)
+    @api.exception_handler(Conflict)
+    async def conflict(request, exc):
+        return JSONResponse(status_code=409, content={"detail": str(exc)})
 
     @api.get("/health")
     def health():
-        with store.engine.connect() as db:
+        with api.state.queue.store.engine.connect() as db:
             db.execute(text("SELECT 1"))
         return {
-            "mode": "live" if live else "offline",
-            "models": list(catalog),
+            "mode": "offline" if list(api.state.models) == ["offline"] else "live",
+            "models": list(api.state.models),
             "tools": [s["function"]["name"] for s in api.state.registry.schemas()],
         }
 
     @api.post("/tasks", status_code=202)
-    def submit(request: Request, background: BackgroundTasks):
-        if request.review and not live:
-            raise HTTPException(422, "review_requires_model")
-        if request.model_alias is not None and request.model_alias not in catalog:
-            raise HTTPException(422, "unknown_model")
-        key = str(uuid4())
-        store.create(key)
-        background.add_task(execute, key, request)
-        return {"id": key, "status": "queued"}
-
-    @api.get("/tasks", response_model=list[Summary])
-    def recent():
-        return store.recent()
-
-    @api.get("/tasks/{key}", response_model=Detail)
-    def detail(key: str):
-        task = store.get(key)
-        if not task:
-            raise HTTPException(404, "unknown_task")
-        return Detail.model_validate(task).model_copy(
-            update={"preview": previews.get(key)}
+    def submit(
+        request: Request,
+        idempotency_key: str | None = Header(
+            None, min_length=1, max_length=128, pattern=r"^[!-~]+$"
+        ),
+    ):
+        models = api.state.models
+        alias = (
+            request.model_alias
+            if request.model_alias is not None
+            else next(iter(models))
         )
+        if alias not in models or (request.review and alias == "offline"):
+            raise HTTPException(422, "invalid_model")
+        return summary(
+            api.state.queue.submit(
+                request.prompt,
+                alias,
+                request.review,
+                idempotency_key,
+                request.deadline_seconds,
+            )
+        )
+
+    @api.get("/tasks")
+    def recent():
+        with api.state.queue.store.sessions() as db:
+            rows = [
+                summary(t)
+                for t in db.scalars(
+                    select(Task).order_by(Task.created_at.desc()).limit(20)
+                )
+            ]
+            if api.state.legacy:
+                rows.extend(
+                    legacy_summary(t)
+                    for t in db.scalars(
+                        select(Legacy).order_by(Legacy.created.desc()).limit(20)
+                    )
+                )
+        return sorted(rows, key=lambda x: x["created"], reverse=True)[:20]
+
+    def snapshot(key, cursor=0):
+        q = api.state.queue
+        with q.store.sessions() as db:
+            if db.bind.dialect.name == "postgresql":
+                db.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+            t = db.get(Task, key)
+            if not t:
+                old = db.get(Legacy, key) if api.state.legacy else None
+                if not old:
+                    raise HTTPException(404, "unknown_task")
+                return {
+                    **legacy_summary(old),
+                    "result": old.result,
+                    "error": old.error,
+                    "events": [
+                        {**e, "seq": i}
+                        for i, e in enumerate(old.events, 1)
+                        if i > cursor
+                    ],
+                }
+            cp = db.get_one(Checkpoint, key)
+            rows = db.scalars(
+                select(TaskEvent)
+                .where(
+                    TaskEvent.task_id == key,
+                    TaskEvent.seq > cursor,
+                    TaskEvent.seq <= t.event_seq,
+                )
+                .order_by(TaskEvent.seq)
+            )
+            events = [dict(e.data) for e in rows]
+            stamp = clock(db)
+            visible = not t.expires_at or utc(t.expires_at) > stamp
+            if visible:
+                for e in events:
+                    if e["kind"] == "tool_end" and e["name"] in {
+                        "add",
+                        "analyze_csv",
+                        "text_stats",
+                        "mcp_add",
+                    }:
+                        row = db.get(ToolExecution, (key, e["logical_id"]))
+                        if row and row.result:
+                            e["result"] = q.vault.open(
+                                key + ":" + row.logical_id, row.result
+                            ).get("result")
+            return {
+                **summary(t),
+                "updated_at": utc(t.updated_at),
+                "config_version": t.config_version,
+                "next_attempt_at": utc(t.available_at)
+                if t.status == "recovery_pending"
+                else None,
+                "deadline": utc(t.deadline),
+                "attempt_count": t.attempt_count,
+                "worker_id": t.worker_id,
+                "turn": t.turn,
+                "model_requests": t.model_requests,
+                "tool_calls": t.tool_calls,
+                "retry_reason": t.retry_reason,
+                "retries": t.retries,
+                "checkpoint": cp.position,
+                "elapsed_ms": round(
+                    (
+                        (utc(t.updated_at) if t.status in FINAL else stamp)
+                        - utc(t.created_at)
+                    ).total_seconds()
+                    * 1000
+                ),
+                "events": events,
+                "error": t.error,
+                "result": q.vault.open(key + ":result", t.result)
+                if visible and t.result
+                else None,
+                "preview": q.vault.open(key + ":preview", t.preview)
+                if t.preview
+                else "",
+                "expired": cp.payload is None or not visible,
+            }
+
+    @api.get("/tasks/{key}")
+    def detail(key: str):
+        return snapshot(key)
+
+    @api.post("/tasks/{key}/{action}")
+    def control(key: str, action: Literal["pause", "cancel", "resume"]):
+        try:
+            return summary(api.state.queue.control(key, action))
+        except LookupError:
+            raise HTTPException(404, "unknown_or_legacy_task") from None
 
     @api.get("/tasks/{key}/events")
     def stream_events(key: str, last_event_id: int = Header(0, ge=0)):
-        if not store.get(key):
-            raise HTTPException(404, "unknown_task")
+        initial = snapshot(key, last_event_id)
 
         def feed():
+            data = initial
             cursor = last_event_id
             last_ping = time.monotonic()
-            while task := store.get(key):
-                for event in task.events[cursor:]:
-                    cursor += 1
+            while True:
+                for event in data["events"]:
+                    cursor = event["seq"]
                     yield f"id: {cursor}\nevent: trace\ndata: {json.dumps(event)}\n\n"
-                if task.status not in ("queued", "running"):
-                    yield f"event: end\ndata: {task.status}\n\n"
+                if data["status"] in FINAL or data.get("legacy"):
+                    yield f"event: end\ndata: {data['status']}\n\n"
                     break
                 if time.monotonic() - last_ping >= 5:
                     yield ": heartbeat\n\n"
                     last_ping = time.monotonic()
                 time.sleep(0.5)
+                data = snapshot(key, cursor)
 
         return StreamingResponse(
             feed(),

@@ -32,6 +32,8 @@ class Tool[T: Inputs]:
     run: Callable[[T], object]
     permission: str = "compute"
     timeout: float = 3
+    replay_safe: bool = False
+    keyed_run: Callable[[T, str], object] | None = None
 
 
 class Registry:
@@ -45,6 +47,14 @@ class Registry:
             if tool.name in self._tools:
                 raise ValueError("duplicate_tool")
             self._tools[tool.name] = tool
+
+    def replay_safe(self, name):
+        tool = self._tools.get(name)
+        return bool(tool and (tool.replay_safe or tool.keyed_run))
+
+    def keyed(self, name):
+        tool = self._tools.get(name)
+        return bool(tool and tool.keyed_run)
 
     def schemas(self):
         return [
@@ -60,7 +70,13 @@ class Registry:
             if t.permission in self.permissions
         ]
 
-    def execute(self, fn: Function, *, remaining: float | None = None) -> str:
+    def execute(
+        self,
+        fn: Function,
+        *,
+        remaining: float | None = None,
+        execution_key: str | None = None,
+    ) -> str:
         tool = self._tools.get(fn.name)
         if tool is None or tool.permission not in self.permissions:
             return '{"error":"tool_denied"}'
@@ -73,7 +89,12 @@ class Registry:
         )
         if timeout <= 0:
             return '{"error":"tool_timeout"}'
-        job = _pool.submit(tool.run, args)
+        if tool.keyed_run:
+            if not execution_key:
+                return '{"error":"missing_execution_key"}'
+            job = _pool.submit(tool.keyed_run, args, execution_key)
+        else:
+            job = _pool.submit(tool.run, args)
         try:
             result = json.dumps(
                 {"result": job.result(timeout)}, ensure_ascii=False, allow_nan=False
@@ -90,4 +111,4 @@ class Registry:
             return '{"error":"tool_failed"}'
 
 
-ADD = Tool("add", "Add two integers", Pair, lambda p: p.a + p.b)
+ADD = Tool("add", "Add two integers", Pair, lambda p: p.a + p.b, replay_safe=True)

@@ -1,0 +1,2 @@
+# The final blank line terminates the last captured SSE event.
+docs/evidence/m3-acceptance/G-sse-resume.txt -text whitespace=-blank-at-eof

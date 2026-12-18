@@ -1,0 +1,302 @@
+[
+  {
+    "id": "6175932e-a9cf-4fa2-b5e7-253f9c9a6620",
+    "status": "succeeded",
+    "attempt_count": 1,
+    "tool_calls": 1,
+    "checkpoint": "model_saved",
+    "result": "计算结果为 {\"result\": 42}",
+    "events": [
+      {
+        "kind": "queued",
+        "seq": 1,
+        "at": "2026-12-18T15:04:18.123000+00:00",
+        "model_alias": "offline",
+        "attempt": 0,
+        "since_start_ms": 0
+      },
+      {
+        "kind": "claimed",
+        "worker": "6582c4b02978-f92141e2",
+        "token": 1,
+        "seq": 2,
+        "at": "2026-12-18T15:04:18.233234+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 110
+      },
+      {
+        "kind": "model",
+        "step": 1,
+        "bytes": 2970,
+        "agent": "worker",
+        "seq": 3,
+        "at": "2026-12-18T15:04:18.253114+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 130
+      },
+      {
+        "kind": "tool_start",
+        "step": 1,
+        "name": "add",
+        "call_id": "17a81aaf518e6ef0be37028c",
+        "reused": false,
+        "logical_id": "worker:1:0",
+        "agent": "worker",
+        "seq": 4,
+        "at": "2026-12-18T15:04:26.267928+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 8145
+      },
+      {
+        "kind": "tool_end",
+        "step": 1,
+        "name": "add",
+        "call_id": "17a81aaf518e6ef0be37028c",
+        "reused": false,
+        "logical_id": "worker:1:0",
+        "status": "ok",
+        "elapsed_ms": 30,
+        "agent": "worker",
+        "seq": 5,
+        "at": "2026-12-18T15:04:26.295936+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 8173,
+        "result": 42
+      },
+      {
+        "kind": "model",
+        "step": 2,
+        "bytes": 3184,
+        "agent": "worker",
+        "seq": 6,
+        "at": "2026-12-18T15:04:34.306610+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 16184
+      },
+      {
+        "kind": "answer",
+        "step": 2,
+        "agent": "worker",
+        "seq": 7,
+        "at": "2026-12-18T15:04:34.314974+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 16192
+      },
+      {
+        "kind": "succeeded",
+        "reason": "final_answer",
+        "seq": 8,
+        "at": "2026-12-18T15:04:42.320460+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 24197
+      }
+    ]
+  },
+  {
+    "id": "38f6101a-c3ec-45a2-915c-f0785554f4a2",
+    "status": "succeeded",
+    "attempt_count": 1,
+    "tool_calls": 1,
+    "checkpoint": "model_saved",
+    "result": "计算结果为 {\"result\": 42}",
+    "events": [
+      {
+        "kind": "queued",
+        "seq": 1,
+        "at": "2026-12-18T15:08:22.975079+00:00",
+        "model_alias": "offline",
+        "attempt": 0,
+        "since_start_ms": 0
+      },
+      {
+        "kind": "claimed",
+        "worker": "4bcae6e9d2a7-4d36089b",
+        "token": 1,
+        "seq": 2,
+        "at": "2026-12-18T15:08:23.209853+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 235
+      },
+      {
+        "kind": "model",
+        "step": 1,
+        "bytes": 2970,
+        "agent": "worker",
+        "seq": 3,
+        "at": "2026-12-18T15:08:23.228779+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 254
+      },
+      {
+        "kind": "tool_start",
+        "step": 1,
+        "name": "add",
+        "call_id": "3757f63179c7532511535289",
+        "reused": false,
+        "logical_id": "worker:1:0",
+        "agent": "worker",
+        "seq": 4,
+        "at": "2026-12-18T15:08:31.239795+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 8265
+      },
+      {
+        "kind": "tool_end",
+        "step": 1,
+        "name": "add",
+        "call_id": "3757f63179c7532511535289",
+        "reused": false,
+        "logical_id": "worker:1:0",
+        "status": "ok",
+        "elapsed_ms": 28,
+        "agent": "worker",
+        "seq": 5,
+        "at": "2026-12-18T15:08:31.265760+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 8291,
+        "result": 42
+      },
+      {
+        "kind": "model",
+        "step": 2,
+        "bytes": 3184,
+        "agent": "worker",
+        "seq": 6,
+        "at": "2026-12-18T15:08:39.279624+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 16305
+      },
+      {
+        "kind": "answer",
+        "step": 2,
+        "agent": "worker",
+        "seq": 7,
+        "at": "2026-12-18T15:08:39.289619+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 16315
+      },
+      {
+        "kind": "succeeded",
+        "reason": "final_answer",
+        "seq": 8,
+        "at": "2026-12-18T15:08:47.301597+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 24327
+      }
+    ]
+  },
+  {
+    "id": "86fcc7c2-d3d0-4668-8137-7af7b653a6b6",
+    "status": "succeeded",
+    "attempt_count": 1,
+    "tool_calls": 1,
+    "checkpoint": "model_saved",
+    "result": "计算结果为 {\"result\": 42}",
+    "events": [
+      {
+        "kind": "queued",
+        "seq": 1,
+        "at": "2026-12-18T15:08:23.016542+00:00",
+        "model_alias": "offline",
+        "attempt": 0,
+        "since_start_ms": 0
+      },
+      {
+        "kind": "claimed",
+        "worker": "9978e8aa37b5-796b92bd",
+        "token": 1,
+        "seq": 2,
+        "at": "2026-12-18T15:08:23.209853+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 193
+      },
+      {
+        "kind": "model",
+        "step": 1,
+        "bytes": 2970,
+        "agent": "worker",
+        "seq": 3,
+        "at": "2026-12-18T15:08:23.221854+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 205
+      },
+      {
+        "kind": "tool_start",
+        "step": 1,
+        "name": "add",
+        "call_id": "f966049c3cc1dc086a452124",
+        "reused": false,
+        "logical_id": "worker:1:0",
+        "agent": "worker",
+        "seq": 4,
+        "at": "2026-12-18T15:08:31.238700+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 8222
+      },
+      {
+        "kind": "tool_end",
+        "step": 1,
+        "name": "add",
+        "call_id": "f966049c3cc1dc086a452124",
+        "reused": false,
+        "logical_id": "worker:1:0",
+        "status": "ok",
+        "elapsed_ms": 31,
+        "agent": "worker",
+        "seq": 5,
+        "at": "2026-12-18T15:08:31.266536+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 8250,
+        "result": 42
+      },
+      {
+        "kind": "model",
+        "step": 2,
+        "bytes": 3184,
+        "agent": "worker",
+        "seq": 6,
+        "at": "2026-12-18T15:08:39.279624+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 16263
+      },
+      {
+        "kind": "answer",
+        "step": 2,
+        "agent": "worker",
+        "seq": 7,
+        "at": "2026-12-18T15:08:39.291774+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 16275
+      },
+      {
+        "kind": "succeeded",
+        "reason": "final_answer",
+        "seq": 8,
+        "at": "2026-12-18T15:08:47.301597+00:00",
+        "model_alias": "offline",
+        "attempt": 1,
+        "since_start_ms": 24285
+      }
+    ]
+  }
+]

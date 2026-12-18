@@ -95,3 +95,19 @@
 | 7.3 性能基准 | 7.1 | benchmarks/、docs/BENCHMARKS.md | 固定硬件记录、版本、种子、预热、并发与重复次数，分开本地替身和供应商耗时 | 空载、并发、慢工具、失败、重试 | 发布命令、原始脱敏样本、样本数、吞吐、P50/P95、错误率，按事先确认阈值判定 |
 | 7.4 部署与恢复 | 7.1、3.1、6.1 | Dockerfile、compose.yaml、.dockerignore、docs/OPERATIONS.md | 最小权限数据库账号、版本化镜像、密钥注入、健康检查、备份恢复与升级回退 | 空卷启动、旧卷升级、凭证轮换、恢复演习 | 新环境可运行，恢复后数据校验一致，无密钥进入镜像或仓库 |
 | 7.5 开源与安全说明 | 7.2—7.4 | README.md、AGENTS.md、SECURITY.md、CONTRIBUTING.md、docs/PROGRESS.md | 汇总代码入口、威胁边界、支持范围、已知问题与复现证据，许可由所有者决定 | 新用户按文档启动、链接检查、敏感信息扫描、发布清单复核 | 所有者签收可发布范围及许可，独立授权后才推送和发布 |
+
+## M3 执行对照与交付差异
+
+本轮沿用 3.1 至 3.5 的依赖关系，拆为七项。验收方法见 [TESTING](TESTING.md)。M3 不引入外部调度框架或 Redis。
+
+| 原任务 | 本轮入口 | 验收证据 |
+|---|---|---|
+| 3.1 / M3-01 | service/schema.py、protection.py、migrations/versions/0001_durable_runtime.py | 历史副本升级与回退、密钥拒绝、过期清理 |
+| 3.2 / M3-02 | service/tasks.py、worker.py、compose.yaml | 双进程执行、过期接管、心跳和代次校验 |
+| 3.3 / M3-03 | core/runtime.py、service/checkpoints.py | 保存模型回复后崩溃、批次中间恢复、最终回答复用 |
+| 3.3 / M3-04 | Queue.submit、core/tools.py、ToolExecution | 重复 POST 唯一 ID、冲突 409、受控写去重和未知结果停机 |
+| 3.4 / M3-05 | Queue.control、service/api.py | 安全点暂停、恢复和取消竞争 |
+| 3.5 / M3-06 | tasks.schedule、Journal.fail、core/model.py | 无双层重试、退避、耗尽、超时风险标记 |
+| 3.4 / M3-07 | ui.py、service/api.py | 浏览器控制实测、API 重启和基于事件序号重连 |
+
+最新检查点原位更新，事件与执行尝试另表追加。没有历史任意版本回放。费用无单价来源，保留模型请求次数、已报告用量和潜在重复成本标记，不推算金额。目标端去重通过测试工具验证，未接真实外部写接口。M3 待人工签收。

@@ -129,3 +129,121 @@ flowchart LR
 ```
 
 `service/config.py` 的 configured 与 RequestBudget 防止前端任意指定地址和无限重试。计数器仅覆盖单进程，不能用作计费系统。`tests/test_evidence.py` 通过程序返回和最终回答交叉核对已有记录。面试题：为什么复查历史轨迹不算新的真实推理？练习：复制一份样例并删除 MCP 调用事件，验证即便答案为 5 也会验收失败。
+
+## M3 从一条中断的加法任务学恢复
+
+先查看[真实容器事件](evidence/m3-recovery.json)。任务被领取两次，工具只完成一次。以下每一步都能在本地测试中独立复现。
+
+### 1. Worker 和任务队列
+
+```mermaid
+flowchart LR
+    A["POST 提交"] --> B["数据库 queued"]
+    B --> C["空闲 Worker 领取"]
+    C --> D["执行 Agent"]
+    D --> E["事务保存结果"]
+```
+
+入口为 `service/api.py` 的 submit、`service/tasks.py` 的 Queue.submit 与 `service/worker.py` 的 Worker.loop。先把任务写进数据库，API 即使退出，另一个进程也能找到任务。每个槽一次只执行一条。轮询简单，空闲也有查询成本。面试题：为什么 HTTP 202 不能代表执行成功？练习：关闭测试 Worker 只保留 API，提交 3 个任务，再启动两个槽观察分配。
+
+### 2. PostgreSQL 并发行锁
+
+```mermaid
+flowchart LR
+    A["筛选到期工作"] --> B["锁一条并跳过已锁行"]
+    B --> C["写领取人和代次"]
+    C --> D["提交释放行锁"]
+    D --> E["发模型请求"]
+```
+
+看 Queue.claim 的 `with_for_update(skip_locked=True)`。两个进程同时读时，后到者跳过别人锁住的行。模型请求在事务结束后才开始。提高吞吐的代价是无法严格保证先进先出。面试题：用普通 SELECT 再 UPDATE 会怎样？练习：在独立测试库锁住最早一条，让第二个 Worker 领取下一条。
+
+### 3. 租约与心跳
+
+```mermaid
+flowchart TD
+    A["领取并写入到期时间"] --> B{"仍在续约？"}
+    B -->|是| C["按数据库时间延长"]
+    C --> B
+    B -->|否| D["到期后允许接管"]
+```
+
+看 `service/worker.py` 的 renew 和 Queue.heartbeat。租约是有时限的执行权，心跳用短事务延长时限。短租约恢复快，短暂网络故障也更容易触发接管。面试题：为什么不用每台机器的本地时间？练习：把测试租期缩短到一次模型等待时间以内，比较有心跳和无心跳的结果。
+
+### 4. Fencing Token
+
+```mermaid
+flowchart LR
+    A["甲持有代次 1"] --> B["租期失效"]
+    B --> C["乙领取代次 2"]
+    C --> D{"甲迟到的写入仍为 1？"}
+    D -->|是| E["拒绝写入"]
+```
+
+看 Queue.owned 和 `tests/test_queue.py`。每次领取递增代次。写入必须匹配任务、领取者、当前代次和有效期。即使同一进程名被复用，旧票也不能覆盖新结果。代价是每次写回要检查数据库。这只能约束受检查的写入。面试题：它能撤销已经发出的支付请求吗？练习：人为过期后让同名 Worker 重新领取，使用旧票尝试写入。
+
+### 5. 状态机
+
+```mermaid
+flowchart LR
+    A["运行中"] --> B["请求暂停"]
+    B --> C["保存当前结果"]
+    C --> D["已暂停"]
+    D --> E["恢复排队"]
+    A --> F["请求取消"]
+    F --> G["安全点取消"]
+```
+
+看 Queue.control、stop_requested 和 Journal.finish。点击暂停首先登记意图，任务到了安全点才真正暂停。这样会有等待时间，但能保存已返回的结果。面试题：取消与完成同时到达如何确定唯一终态？练习：用两个线程争抢同一行，统计终态事件条数，并读[完整转换表](ARCHITECTURE.md)。
+
+### 6. Checkpoint
+
+```mermaid
+flowchart LR
+    A["保存完整模型回复"] --> B["写待处理工具批次"]
+    B --> C["记录执行意图"]
+    C --> D["工具返回"]
+    D --> E["保存结果并推进游标"]
+    E --> F["下一项或下一轮"]
+```
+
+看 `core/runtime.py` 的 Agent.run 和 `service/checkpoints.py` 的 Journal.save。持久化角色、消息、模型调用 ID、剩余工具和已确认结果。批次里第一项已完成时，恢复只取下一项。每次加密写整个最新状态便于检查，代价是数据库写入增加，不能任选旧版本恢复。面试题：只保存回合数会遗漏什么？练习：在 test_batch_resume 中加入第三个调用，在第二次返回后中断。
+
+### 7. 幂等性
+
+```mermaid
+flowchart TD
+    A["提交键摘要"] --> B{"已有记录？"}
+    B -->|无| C["新建任务"]
+    B -->|有| D{"请求指纹一致？"}
+    D -->|是| E["返回原 ID"]
+    D -->|否| F["409 冲突"]
+```
+
+看 Queue.submit、`core/tools.py` 的 keyed_run 和 `tests/test_recovery.py` 的 test_target_idempotency_key。提交键防止重复建任务，外部写还需目标端按任务与逻辑调用键去重。唯一约束占用索引空间，外部契约还要单独核实。面试题：模型返回的调用 ID 为什么不能独自承担跨任务幂等？练习：并发提交同键不同金额，再验证目标端写入计数。
+
+### 8. 重试与退避
+
+```mermaid
+flowchart LR
+    A["请求失败"] --> B{"可安全重试且有预算？"}
+    B -->|是| C["计算退避和随机抖动"]
+    C --> D["保存下次领取时间"]
+    D --> E["释放执行槽"]
+    B -->|否| F["失败或待核对"]
+```
+
+看 Journal.fail、`service/tasks.py` 的 schedule 和 `core/model.py`。持久调度时关闭适配器内部自动重试，防止两层重试相乘。可重试错误写入下次时间，等待期间不占槽。代价是增加恢复延迟。面试题：模型读超时为何可能已经产生费用？练习：依次返回 429、429、成功，比较请求预算、重试数与已完成轮数。
+
+### 9. 崩溃恢复的一致性边界
+
+```mermaid
+flowchart TD
+    A["接管任务"] --> B{"结果已提交？"}
+    B -->|是| C["复用结果"]
+    B -->|否| D{"只读或目标端能去重？"}
+    D -->|是| E["有限重试"]
+    D -->|否| F["unknown，停止并人工核对"]
+```
+
+看 Queue.claim、Journal._save、`tests/test_process.py` 和 test_unknown_side_effect。数据库与外部服务之间可能发生“外部已写、数据库尚未确认”的中断。保守处理会牺牲自动完成率，但可以避免盲目重复写。面试题：为什么不能承诺所有操作 exactly-once？练习：比较 test_safe_tool_crash_before_result、test_target_idempotency_key 与 test_unknown_side_effect，分别写出调用次数、实际写入次数和最终状态。

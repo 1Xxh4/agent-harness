@@ -48,6 +48,7 @@ TEXT_STATS = Tool(
     "Count characters, lines and non-whitespace characters of supplied text",
     Text,
     stats,
+    replay_safe=True,
 )
 
 
@@ -178,6 +179,7 @@ def workspace_tools(root: Path):
             ListFiles,
             lambda p: names(root),
             "workspace.read",
+            replay_safe=True,
         ),
         Tool(
             "read_text",
@@ -185,6 +187,7 @@ def workspace_tools(root: Path):
             File,
             lambda p: read(root, p.path)[:1000],
             "workspace.read",
+            replay_safe=True,
         ),
         Tool(
             "search_text",
@@ -192,6 +195,7 @@ def workspace_tools(root: Path):
             Search,
             lambda p: search(root, p.query),
             "workspace.read",
+            replay_safe=True,
         ),
         Tool(
             "analyze_csv",
@@ -199,5 +203,6 @@ def workspace_tools(root: Path):
             Analysis,
             lambda p: analyze(root, p),
             "workspace.read",
+            replay_safe=True,
         ),
     )

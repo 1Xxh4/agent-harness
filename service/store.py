@@ -26,7 +26,7 @@ class Task(Base):
 
 class Store:
     def __init__(self, url):
-        self.engine = create_engine(url, pool_pre_ping=True)
+        self.engine = create_engine(url, pool_pre_ping=True, hide_parameters=True)
         self.sessions = sessionmaker(self.engine, expire_on_commit=False)
 
     def create(self, task_id):

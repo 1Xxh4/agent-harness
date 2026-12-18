@@ -86,3 +86,46 @@ env -u MODEL -u WORKSPACE_ROOT -u ENABLE_MCP -u TEST_DATABASE_URL CHECK_DOCKER=1
 - [ ] 核对无权限文件与超时的失败用例，没有凭证泄露。确认当前 UI、API 和数据库均仅用于单用户受控环境。
 - [ ] 按 README 重建 Compose 并重做离线加法。检查容器内文件仅含三个样例，数据库结果与页面 ID 一致。
 - [ ] 填写日期、签收人、版本、实际结论和保留风险。未签收不得标记 M2 完成。
+
+## M3 验收与复现
+
+本节覆盖旧版后台执行假设。需要 Docker、Python 3.14、uv 和独立 PostgreSQL 测试库。M3_TEST_URL 必须为测试专用 postgresql+psycopg 地址，用户需能建 schema。每个用例生成随机 test_ 前缀 schema，只清理自己创建的 schema。不要使用业务库。默认未配置时 PostgreSQL 专项明确跳过。
+
+```sh
+uv sync --locked
+uv run ruff check .
+uv run ruff format --check .
+docker pull python:3.14-slim
+# 先通过环境变量注入 M3_TEST_URL，勿把地址或凭证写入日志
+env -u MODEL -u WORKSPACE_ROOT -u ENABLE_MCP -u TEST_DATABASE_URL CHECK_DOCKER=1 uv run --locked python -m pytest -q
+uv run python -m pytest tests/test_process.py -qs
+```
+
+| 入口 | 证据 |
+|---|---|
+| test_migrations.py | 空库、旧表保留、空队列回退、缺密钥与篡改 |
+| test_queue.py | 双线程抢一行、续期与过期写回、并发幂等、排队控制和清理 |
+| test_process.py | 真实 Python 进程 SIGKILL 后重新启动、两个独立进程领取 8 条任务 |
+| test_recovery.py | 多工具批次、读重试、写结果不明、目标键去重、完成未发布、复核、永久错误、有限重试、截止时间和请求预算 |
+| test_controls.py | 重新创建 API、拒绝旧任务控制、取消竞争、SSE 游标、加密预览与过期结果 |
+| runtime_client.py | 旧 M2 接口用例用 SQLite 显式执行一个 Worker 周期，不能证明 PostgreSQL 锁行为 |
+
+### 人工场景
+
+按 [README](../README.md) 启动独立 M3 环境，保留演示延时。以下步骤仅用于无其他使用者的离线演练库。没有可安全终止的环境时仅执行独立进程测试，禁止在业务库随意停止 Worker。
+
+- [ ] **A 恢复**。提交 19+23，等 tool_saved，记下当前 Worker。对照该项目容器 ID 停止对应测试进程。观察另一 Worker 在租约到期后接管，或重启刚停止的 Worker。结果 42，尝试次数为 2，tool_end 只有一次。自动复现用 test_kill_after_tool。
+- [ ] **B 并发**。两个 Worker 同时启动，提交多条离线加法，检查事件中有两个不同的领取者，每个未注入故障的任务仅一次领取和一次终态。对应 test_multiple_processes。
+- [ ] **C 控制**。从页面提交任务，点击暂停，先看到 pause_requested 再到 paused。记下检查点和工具次数，点击恢复，等尝试次数增加后取消。对照 API 详情和数据库检查 cancelled。若先完成则终态保持不变，重新提交一个长任务再测。
+- [ ] **D 幂等**。重复 README 的 curl，核对 ID 一致。保留键更改 prompt 期望 409。测试新键应产生不同 ID。
+- [ ] 核对 SSE 重连、终态不能恢复、未确认外部写进入 reconciliation_required。所有者记录验收结论后才能进入下一阶段。
+
+只读查询示例：
+
+```sh
+docker compose --env-file .env.m3 -p harness-m3 exec -T db psql -U postgres -d harness -c 'select task_id,status,attempt_count,fencing_token,tool_calls,event_seq from runtime_tasks order by created_at desc limit 10'
+```
+
+### 迁移和回退
+
+备份数据库和数据密钥，停止旧写入，在副本上运行 `uv run alembic upgrade head`。比较历史行数、逐行摘要及新队列是否为空。M2 旧表保留，不会补造输入。若尚未创建 M3 任务，可在停写后演练 `uv run alembic downgrade base`。只要已有 M3 任务，降级脚本拒绝删表。此时保留 M3 数据和密钥，从备份另起副本核查，不在原库强制回退。
