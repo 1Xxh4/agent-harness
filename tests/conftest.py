@@ -9,6 +9,22 @@ from service.migrate import upgrade
 from service.store import Store
 
 
+@pytest.fixture(autouse=True)
+def offline_decisions(monkeypatch):
+    for name in (
+        "JEV_ENABLED",
+        "JEV_FIXTURE",
+        "TYPESAFE_API_KEY",
+        "ALLOW_PIN",
+        "CONTEXT_PROFILES",
+        "ENABLE_SANDBOX",
+        "MCP_DISABLED",
+        "JEV_THRESHOLD",
+        "APPROVAL_TTL",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture
 def pg_raw():
     if not os.getenv("M3_TEST_URL"):

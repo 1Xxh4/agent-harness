@@ -247,3 +247,109 @@ flowchart TD
 ```
 
 看 Queue.claim、Journal._save、`tests/test_process.py` 和 test_unknown_side_effect。数据库与外部服务之间可能发生“外部已写、数据库尚未确认”的中断。保守处理会牺牲自动完成率，但可以避免盲目重复写。面试题：为什么不能承诺所有操作 exactly-once？练习：比较 test_safe_tool_crash_before_result、test_target_idempotency_key 与 test_unknown_side_effect，分别写出调用次数、实际写入次数和最终状态。
+
+## M4 决策、上下文与安全
+
+### System One 与 LLM
+
+入口为 core/decision/schemas.py、jev.py。Choice 返回分类分布，Score 返回有序等级的期望，本项目使用两级，Noul 只有成立概率。主模型仍承担自然语言和最终回答。一次并行提问减少往返，也让多项判断共用同一份状态。
+
+```mermaid
+flowchart LR
+  N0["状态"] --> N1["类型化问题"] --> N2["结构化结果"]
+```
+
+面试题　为何不能把 Noul 当作置信度？
+
+独立练习　构造一个缺失 legend 的 Score 并验证拒收。
+
+### 混合路由
+
+入口为 core/decision/router.py、core/runtime.py。三项置信度取最小值。默认 0.8，复杂度达到 0.5 或深度推理概率超过 1 减阈值则保留全部可见工具。否则仅在任务明确、候选有效时缩小集合。缩小可省 Schema 成本，也可能遗漏工具。
+
+```mermaid
+flowchart LR
+  N0["决策"] --> N1["阈值与复杂度"] --> N2["主模型候选集合"]
+```
+
+面试题　阈值升高为什么会提高回退比例？
+
+独立练习　在有标签的独立样本上比较候选召回率与回退率。
+
+### Token 预算
+
+入口为 core/context.py 的 reserve、settle 和 service/worker.py。UTF-8 JSON 字节加固定开销和消息余量，计入工具定义。窗口、回合与任务余额取最小值。已知用量替换预留，缺失时保留估计。中断可能多扣预算，但可防止重启免费重试。
+
+```mermaid
+flowchart LR
+  N0["估算"] --> N1["预留与检查点"] --> N2["供应商结算"]
+```
+
+面试题　为什么估算不能代替账单？
+
+独立练习　模拟没有 usage 的请求后崩溃，验证第二次调用前的余额。
+
+### Context Engineering
+
+入口为 ContextManager.build、tests/test_context.py。保留系统与用户目标。对长结果先抽取总额、记录数等字段或按词匹配摘录，再优先移除相关性低的完整旧回合，最新一组保留。摘要留在 tool 角色，原始记录不变。词匹配对中文语义有限。
+
+```mermaid
+flowchart LR
+  N0["原始消息"] --> N1["工具摘录与整组裁剪"] --> N2["请求视图"]
+```
+
+面试题　只截最后几条消息有什么风险？
+
+独立练习　添加两个并行调用并检查压缩前后调用 ID。
+
+### 权限策略
+
+入口为 core/policy.py、Registry.policy、Journal._save。权限来自受信注册表。未授权直接拒绝，路径授权后仍要由文件系统核验。模型即使建议某个工具也不能新增授权。
+
+```mermaid
+flowchart LR
+  N0["模型请求"] --> N1["权限和参数校验"] --> N2["审计与执行"]
+```
+
+面试题　为什么路径正则不能防止软链逃逸？
+
+独立练习　写一个未授权工具并断言回调次数为零。
+
+### 人工审批
+
+入口为 service/approvals.py、service/tasks.py、0002_approval.py。任务行锁与 HMAC 绑定本地主体、任务、逻辑调用、规范参数和策略。批准后重新领取，消费和标记在同一事务完成。外部副作用不能借用本地事务获得相同保证。
+
+```mermaid
+flowchart LR
+  N0["等待并释放租约"] --> N1["人工决定"] --> N2["重新校验与消费"]
+```
+
+面试题　批准后变更参数会怎样？
+
+独立练习　加入取消与批准竞争，检查最终状态及 pinned_at。
+
+### MCP 安全控制
+
+入口为 core/mcp_client.py、core/catalog_server.py。固定模块、显式命名空间、最小环境、输入输出范围和超时。断开后下次重新连接，代价是子进程启动开销。
+
+```mermaid
+flowchart LR
+  N0["信任目录"] --> N1["发现与结构校验"] --> N2["独立会话"]
+```
+
+面试题　服务宣称某工具只读是否足够？
+
+独立练习　模拟多余输出字段和断开后恢复。
+
+### Docker 隔离
+
+入口为 core/isolation.py、tests/test_isolation.py、tests/test_boundaries.py。固定命令无宿主卷，非 root 与 cgroup 分别限制权限和资源。只读根外提供每次独立的临时目录。超时终止客户端后还要清理容器。
+
+```mermaid
+flowchart LR
+  N0["整数输入"] --> N1["固定容器作业"] --> N2["检查结果与清理"]
+```
+
+面试题　为什么不能给 API 挂 Docker Socket？
+
+独立练习　运行两次探针，验证前一次的标记文件不可见。

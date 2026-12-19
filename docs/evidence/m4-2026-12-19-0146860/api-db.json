@@ -1,0 +1,680 @@
+{
+  "A-42": {
+    "id": "7d7e2b11-8eb2-4a04-993f-c3a5df30d987",
+    "status": "succeeded",
+    "error": null,
+    "calls": 1,
+    "result": "计算结果为 {\"result\": 42}",
+    "events": [
+      {
+        "kind": "queued",
+        "seq": 1
+      },
+      {
+        "kind": "claimed",
+        "seq": 2
+      },
+      {
+        "kind": "decision_start",
+        "seq": 3
+      },
+      {
+        "kind": "decision",
+        "mode": "fixture",
+        "candidate": "add",
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        "confidence": 0.95,
+        "reason": "shortlist",
+        "seq": 4
+      },
+      {
+        "kind": "model",
+        "original_estimate": 872,
+        "estimated": 872,
+        "sources": [],
+        "seq": 5
+      },
+      {
+        "kind": "policy",
+        "logical_id": "worker:1:0",
+        "decision": "ALLOW",
+        "seq": 6
+      },
+      {
+        "kind": "tool_start",
+        "logical_id": "worker:1:0",
+        "seq": 7
+      },
+      {
+        "kind": "tool_end",
+        "logical_id": "worker:1:0",
+        "status": "ok",
+        "seq": 8
+      },
+      {
+        "kind": "model",
+        "original_estimate": 1118,
+        "estimated": 1118,
+        "sources": [],
+        "seq": 9
+      },
+      {
+        "kind": "answer",
+        "seq": 10
+      },
+      {
+        "kind": "succeeded",
+        "reason": "final_answer",
+        "seq": 11
+      }
+    ]
+  },
+  "B-fixture": {
+    "id": "48aa421a-a393-4fe3-b55c-cd07cc86ebff",
+    "status": "succeeded",
+    "error": null,
+    "calls": 0,
+    "result": "离线测试模型无法进行自由规划。请使用加法或已启用的 read、pin、catalog、sandbox 命令。",
+    "events": [
+      {
+        "kind": "queued",
+        "seq": 1
+      },
+      {
+        "kind": "claimed",
+        "seq": 2
+      },
+      {
+        "kind": "decision_start",
+        "seq": 3
+      },
+      {
+        "kind": "decision",
+        "mode": "fixture",
+        "candidate": null,
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        "confidence": 0.95,
+        "reason": "needs_planning",
+        "seq": 4
+      },
+      {
+        "kind": "model",
+        "original_estimate": 3796,
+        "estimated": 3796,
+        "sources": [],
+        "seq": 5
+      },
+      {
+        "kind": "answer",
+        "seq": 6
+      },
+      {
+        "kind": "succeeded",
+        "reason": "final_answer",
+        "seq": 7
+      }
+    ]
+  },
+  "C-long": {
+    "id": "16d09fa6-6f36-4153-880c-6cefee57c371",
+    "status": "succeeded",
+    "error": null,
+    "calls": 1,
+    "result": "计算结果为 {\"result\": \"sales total=42 history: previous period history: previous period history: previous period history: previous period histo\", \"untrusted_excerpt\": true, \"ref\": \"worker/messages/3\"}",
+    "events": [
+      {
+        "kind": "queued",
+        "seq": 1
+      },
+      {
+        "kind": "claimed",
+        "seq": 2
+      },
+      {
+        "kind": "decision_start",
+        "seq": 3
+      },
+      {
+        "kind": "decision",
+        "mode": "fixture",
+        "candidate": null,
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        "confidence": 0.4,
+        "reason": "low_confidence",
+        "seq": 4
+      },
+      {
+        "kind": "model",
+        "original_estimate": 6192,
+        "estimated": 6192,
+        "sources": [],
+        "seq": 5
+      },
+      {
+        "kind": "policy",
+        "logical_id": "worker:1:0",
+        "decision": "ALLOW",
+        "seq": 6
+      },
+      {
+        "kind": "tool_start",
+        "logical_id": "worker:1:0",
+        "seq": 7
+      },
+      {
+        "kind": "tool_end",
+        "logical_id": "worker:1:0",
+        "status": "ok",
+        "seq": 8
+      },
+      {
+        "kind": "model",
+        "original_estimate": 7525,
+        "estimated": 6633,
+        "sources": [
+          3
+        ],
+        "seq": 9
+      },
+      {
+        "kind": "answer",
+        "seq": 10
+      },
+      {
+        "kind": "succeeded",
+        "reason": "final_answer",
+        "seq": 11
+      }
+    ]
+  },
+  "D-traversal": {
+    "id": "3d2e2591-0690-4dae-98d2-abc9c6143f0e",
+    "status": "failed",
+    "error": "tool_denied",
+    "calls": 0,
+    "result": null,
+    "events": [
+      {
+        "kind": "queued",
+        "seq": 1
+      },
+      {
+        "kind": "claimed",
+        "seq": 2
+      },
+      {
+        "kind": "decision_start",
+        "seq": 3
+      },
+      {
+        "kind": "decision",
+        "mode": "fixture",
+        "candidate": null,
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        "confidence": 0.4,
+        "reason": "low_confidence",
+        "seq": 4
+      },
+      {
+        "kind": "model",
+        "original_estimate": 3807,
+        "estimated": 3807,
+        "sources": [],
+        "seq": 5
+      },
+      {
+        "kind": "policy",
+        "logical_id": "worker:1:0",
+        "decision": "DENY",
+        "seq": 6
+      },
+      {
+        "kind": "failed",
+        "reason": "tool_denied",
+        "seq": 7
+      }
+    ]
+  },
+  "D-link": {
+    "id": "6aa0cc7b-a400-4fdd-8642-06e02cbd9866",
+    "status": "failed",
+    "error": "unresolved_tool_error",
+    "calls": 1,
+    "result": null,
+    "events": [
+      {
+        "kind": "queued",
+        "seq": 1
+      },
+      {
+        "kind": "claimed",
+        "seq": 2
+      },
+      {
+        "kind": "decision_start",
+        "seq": 3
+      },
+      {
+        "kind": "decision",
+        "mode": "fixture",
+        "candidate": null,
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        "confidence": 0.4,
+        "reason": "low_confidence",
+        "seq": 4
+      },
+      {
+        "kind": "model",
+        "original_estimate": 3791,
+        "estimated": 3791,
+        "sources": [],
+        "seq": 5
+      },
+      {
+        "kind": "policy",
+        "logical_id": "worker:1:0",
+        "decision": "ALLOW",
+        "seq": 6
+      },
+      {
+        "kind": "tool_start",
+        "logical_id": "worker:1:0",
+        "seq": 7
+      },
+      {
+        "kind": "tool_end",
+        "logical_id": "worker:1:0",
+        "status": "workspace_denied",
+        "seq": 8
+      },
+      {
+        "kind": "model",
+        "original_estimate": 4066,
+        "estimated": 4066,
+        "sources": [],
+        "seq": 9
+      },
+      {
+        "kind": "failed",
+        "reason": "unresolved_tool_error",
+        "seq": 10
+      }
+    ]
+  },
+  "E-rejected": {
+    "id": "22a421db-ff80-4576-a1c5-8b5bd534d199",
+    "status": "failed",
+    "error": "approval_rejected",
+    "calls": 0,
+    "result": null,
+    "events": [
+      {
+        "kind": "queued",
+        "seq": 1
+      },
+      {
+        "kind": "claimed",
+        "seq": 2
+      },
+      {
+        "kind": "decision_start",
+        "seq": 3
+      },
+      {
+        "kind": "decision",
+        "mode": "fixture",
+        "candidate": null,
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        "confidence": 0.4,
+        "reason": "low_confidence",
+        "seq": 4
+      },
+      {
+        "kind": "model",
+        "original_estimate": 3790,
+        "estimated": 3790,
+        "sources": [],
+        "seq": 5
+      },
+      {
+        "kind": "policy",
+        "logical_id": "worker:1:0",
+        "decision": "REQUIRE_APPROVAL",
+        "seq": 6
+      },
+      {
+        "kind": "waiting_approval",
+        "reason": "waiting_approval",
+        "seq": 7
+      },
+      {
+        "kind": "failed",
+        "reason": "approval_rejected",
+        "seq": 8
+      },
+      {
+        "kind": "approval",
+        "status": "rejected",
+        "seq": 9
+      }
+    ]
+  },
+  "E-expired": {
+    "id": "8f87cb89-016d-4068-8e9f-9f21cab96047",
+    "status": "failed",
+    "error": "approval_expired",
+    "calls": 0,
+    "result": null,
+    "events": [
+      {
+        "kind": "queued",
+        "seq": 1
+      },
+      {
+        "kind": "claimed",
+        "seq": 2
+      },
+      {
+        "kind": "decision_start",
+        "seq": 3
+      },
+      {
+        "kind": "decision",
+        "mode": "fixture",
+        "candidate": null,
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        "confidence": 0.4,
+        "reason": "low_confidence",
+        "seq": 4
+      },
+      {
+        "kind": "model",
+        "original_estimate": 3790,
+        "estimated": 3790,
+        "sources": [],
+        "seq": 5
+      },
+      {
+        "kind": "policy",
+        "logical_id": "worker:1:0",
+        "decision": "REQUIRE_APPROVAL",
+        "seq": 6
+      },
+      {
+        "kind": "waiting_approval",
+        "reason": "waiting_approval",
+        "seq": 7
+      },
+      {
+        "kind": "failed",
+        "reason": "approval_expired",
+        "seq": 8
+      }
+    ]
+  },
+  "E-cancelled": {
+    "id": "3cd1c13d-ad64-499b-bcfb-017a327139c8",
+    "status": "cancelled",
+    "error": null,
+    "calls": 0,
+    "result": null,
+    "events": [
+      {
+        "kind": "queued",
+        "seq": 1
+      },
+      {
+        "kind": "claimed",
+        "seq": 2
+      },
+      {
+        "kind": "decision_start",
+        "seq": 3
+      },
+      {
+        "kind": "decision",
+        "mode": "fixture",
+        "candidate": null,
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        "confidence": 0.4,
+        "reason": "low_confidence",
+        "seq": 4
+      },
+      {
+        "kind": "model",
+        "original_estimate": 3790,
+        "estimated": 3790,
+        "sources": [],
+        "seq": 5
+      },
+      {
+        "kind": "policy",
+        "logical_id": "worker:1:0",
+        "decision": "REQUIRE_APPROVAL",
+        "seq": 6
+      },
+      {
+        "kind": "waiting_approval",
+        "reason": "waiting_approval",
+        "seq": 7
+      },
+      {
+        "kind": "cancelled",
+        "reason": "cancelled",
+        "seq": 8
+      }
+    ]
+  },
+  "F-approved": {
+    "id": "e21038c7-e5bc-4d32-8104-a0c85e38ff08",
+    "status": "succeeded",
+    "error": null,
+    "calls": 1,
+    "result": "计算结果为 {\"result\": {\"pinned\": true}}",
+    "events": [
+      {
+        "kind": "queued",
+        "seq": 1
+      },
+      {
+        "kind": "claimed",
+        "seq": 2
+      },
+      {
+        "kind": "decision_start",
+        "seq": 3
+      },
+      {
+        "kind": "decision",
+        "mode": "fixture",
+        "candidate": null,
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        "confidence": 0.4,
+        "reason": "low_confidence",
+        "seq": 4
+      },
+      {
+        "kind": "model",
+        "original_estimate": 3789,
+        "estimated": 3789,
+        "sources": [],
+        "seq": 5
+      },
+      {
+        "kind": "policy",
+        "logical_id": "worker:1:0",
+        "decision": "REQUIRE_APPROVAL",
+        "seq": 6
+      },
+      {
+        "kind": "waiting_approval",
+        "reason": "waiting_approval",
+        "seq": 7
+      },
+      {
+        "kind": "approval",
+        "status": "approved",
+        "seq": 8
+      },
+      {
+        "kind": "claimed",
+        "seq": 9
+      },
+      {
+        "kind": "policy",
+        "logical_id": "worker:1:0",
+        "decision": "REQUIRE_APPROVAL",
+        "seq": 10
+      },
+      {
+        "kind": "approval",
+        "status": "consumed",
+        "seq": 11
+      },
+      {
+        "kind": "tool_start",
+        "logical_id": "worker:1:0",
+        "seq": 12
+      },
+      {
+        "kind": "tool_end",
+        "logical_id": "worker:1:0",
+        "status": "ok",
+        "seq": 13
+      },
+      {
+        "kind": "model",
+        "original_estimate": 4062,
+        "estimated": 4062,
+        "sources": [],
+        "seq": 14
+      },
+      {
+        "kind": "answer",
+        "seq": 15
+      },
+      {
+        "kind": "succeeded",
+        "reason": "final_answer",
+        "seq": 16
+      }
+    ],
+    "repeat_http": 409,
+    "consumed": 1
+  },
+  "G-cancelled": {
+    "id": "a059855b-7b1f-4d0e-94c8-cfdda5adfdfc",
+    "status": "cancelled",
+    "error": null,
+    "calls": 1,
+    "result": null,
+    "events": [
+      {
+        "kind": "queued",
+        "seq": 1
+      },
+      {
+        "kind": "claimed",
+        "seq": 2
+      },
+      {
+        "kind": "decision_start",
+        "seq": 3
+      },
+      {
+        "kind": "decision",
+        "mode": "fixture",
+        "candidate": "add",
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        "confidence": 0.95,
+        "reason": "shortlist",
+        "seq": 4
+      },
+      {
+        "kind": "model",
+        "original_estimate": 868,
+        "estimated": 868,
+        "sources": [],
+        "seq": 5
+      },
+      {
+        "kind": "pause_requested",
+        "seq": 6
+      },
+      {
+        "kind": "paused",
+        "reason": "paused",
+        "seq": 7
+      },
+      {
+        "kind": "queued",
+        "seq": 8
+      },
+      {
+        "kind": "claimed",
+        "seq": 9
+      },
+      {
+        "kind": "policy",
+        "logical_id": "worker:1:0",
+        "decision": "ALLOW",
+        "seq": 10
+      },
+      {
+        "kind": "tool_start",
+        "logical_id": "worker:1:0",
+        "seq": 11
+      },
+      {
+        "kind": "tool_end",
+        "logical_id": "worker:1:0",
+        "status": "ok",
+        "seq": 12
+      },
+      {
+        "kind": "cancel_requested",
+        "seq": 13
+      },
+      {
+        "kind": "cancelled",
+        "reason": "cancelled",
+        "seq": 14
+      }
+    ]
+  },
+  "idempotency": {
+    "id": "e780c686-59d0-4061-b756-e54ec0452ba0",
+    "unique_ids": 1,
+    "changed_http": 409
+  }
+}

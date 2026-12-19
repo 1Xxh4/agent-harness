@@ -13,24 +13,42 @@ uv run python main.py --offline --mcp --prompt '19 + 23'
 uv run python -m pytest -q
 ```
 
-离线只识别两个最多 12 位的整数相加。两条命令应返回 42。固定 Docker 计算使用 `docker pull python:3.14-slim` 后把 `--mcp` 换成 `--isolated`。完整 PostgreSQL、Docker 测试配置见[测试指南](docs/TESTING.md)。
+离线 CLI 默认注册整数加法，控制台另有受控命令。两条命令应返回 42。固定 Docker 计算使用 `docker pull python:3.14-slim` 后把 `--mcp` 换成 `--isolated`。完整 PostgreSQL、Docker 测试配置见[测试指南](docs/TESTING.md)。
 
-## M3 控制台
+## M4 本地控制台
 
 首次启动创建单独文件。不要覆盖已有密钥，数据库密码和 32 字节数据密钥都要安全备份。Compose 不会自动迁入其他项目的旧卷。
 
 ```sh
-test -f .env.m3 || (umask 077 && printf 'POSTGRES_PASSWORD=%s\nHARNESS_DATA_KEY=%s\nAPI_PORT=18083\nUI_PORT=18503\nMODEL=\nLEASE_SECONDS=5\nOFFLINE_STEP_DELAY=8\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env.m3)
-MODEL='' docker compose --env-file .env.m3 -p harness-m3 up -d --build --scale worker=2
-docker compose --env-file .env.m3 -p harness-m3 ps -a
+test -f .env.m4 || (umask 077 && printf 'POSTGRES_PASSWORD=%s\nHARNESS_DATA_KEY=%s\nAPI_PORT=18094\nUI_PORT=18514\nMODEL=\nALLOW_PIN=1\nJEV_FIXTURE=1\nJEV_ENABLED=0\nLEASE_SECONDS=5\nOFFLINE_STEP_DELAY=8\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env.m4)
+MODEL='' JEV_ENABLED=0 JEV_FIXTURE=1 docker compose --env-file .env.m4 -p harness-m4 up -d --build --scale worker=2
+docker compose --env-file .env.m4 -p harness-m4 ps -a
 ```
 
-打开[任务控制台](http://127.0.0.1:18503)和[接口文档](http://127.0.0.1:18083/docs)。迁移容器退出码 0 表示成功。输入 `19 + 23`，观察模型、工具、检查点和租约接管事件。演示配置在离线模式每次保存模型或工具结果后等待 8 秒，便于点击暂停、恢复和取消。正常使用设置 OFFLINE_STEP_DELAY=0 并重新创建 Worker。停止服务且保留卷用 `docker compose --env-file .env.m3 -p harness-m3 down`。
+打开[任务控制台](http://127.0.0.1:18514)和[接口文档](http://127.0.0.1:18094/docs)。迁移容器退出码 0 表示成功。输入 `19 + 23`，观察模型、工具、检查点和租约接管事件。演示配置在离线模式每次保存模型或工具结果后等待 8 秒，便于点击暂停、恢复和取消。正常使用设置 OFFLINE_STEP_DELAY=0 并重新创建 Worker。停止服务且保留卷用 `docker compose --env-file .env.m4 -p harness-m4 down`。
+
+### 决策、上下文和审批
+
+M4 以 v0.2.0 为基线。当前为本地验收版本。详见[验收](docs/M4_ACCEPTANCE.md)、[安全边界](docs/SECURITY_BOUNDARY.md)、[架构与流程图](docs/ARCHITECTURE.md)。使用独立项目和新端口，避免旧 Worker 同时消费。升级已有库前备份并排空旧任务，核对密钥后停写，执行 Alembic upgrade head。0002 添加 runtime_approvals，已有审批历史时拒绝降级。新旧配置指纹不一致将停止运行。
+
+| 配置或输入 | 作用 |
+|---|---|
+| JEV_FIXTURE=1 且 MODEL 为空 | 使用有明确标识的本地 HTTP 测试替身，免凭证 |
+| JEV_ENABLED=1、JEV_FIXTURE=0 | 启用真实 TypeSafe 请求，默认关闭。仅在授权后给 Worker 注入 TYPESAFE_API_KEY。JEV_MODEL 默认 jev-latest，JEV_THRESHOLD 默认 0.8，允许 0.5 至 1。缺密钥回退 |
+| CONTEXT_PROFILES | JSON 示例 `{"*":{"window":32768,"turn":32768,"task":200000,"reasoning":0,"excerpt":768}}`。可将 * 换成模型别名，未填字段使用默认值。输出预留 1024，excerpt 单位为字节。CLI 离线关闭 Jev |
+| read policy.md、read ../private.txt | 对比许可与拒绝。只开放管理员授权目录 |
+| pin reviewed、pin archive | ALLOW_PIN=1 时请求写入本任务标记，APPROVAL_TTL 默认 120 秒且受总期限约束 |
+| catalog A1 | ENABLE_MCP=1 时查询只读目录。MCP_DISABLED 接受逗号分隔的 mcp_add、catalog_lookup，改配置后统一重启 |
+| sandbox 19+23 | 仅受信原生模式可给 API 和 Worker 配置 ENABLE_SANDBOX=1，实际容器由 Worker 启动。默认 Compose 不挂载 Docker Socket |
+
+GET /approvals 查看待审列表。POST /tasks/{id}/approvals/{approval_id}/approve 或 reject 需要 X-Harness-Action 请求头值 review。仅限可信本机使用。切换真实模式前检查 API 和 Worker 生效配置，避免继承终端中的在线变量。
+
+协议依据为 [TypeSafe Quick start](https://docs.typesafe.ai/introduction/quickstart)、[Swagger](https://api.typesafe.ai/docs) 和 [OpenAPI](https://api.typesafe.ai/openapi.json)。使用 Bearer 鉴权请求 POST /v1/systemone，发送 model、state、questions，读取 model、answers 和 usage。Score 在这里仅使用两级 rubric。没有真实模型联调结论。
 
 ### 提交和控制
 
 ```sh
-curl -sS http://127.0.0.1:18083/tasks -H 'Content-Type: application/json' -H 'Idempotency-Key: demo-001' -d '{"prompt":"19 + 23","deadline_seconds":180}'
+curl -sS http://127.0.0.1:18094/tasks -H 'Content-Type: application/json' -H 'Idempotency-Key: demo-001' -d '{"prompt":"19 + 23","deadline_seconds":180}'
 ```
 
 同键同参数返回原 ID，更改参数返回 409。换一个键才能创建新任务。用返回 ID 替换 `{id}`，GET `/tasks/{id}` 查详情，POST `/tasks/{id}/pause`、`/resume`、`/cancel` 分别请求暂停、恢复和取消。GET `/tasks/{id}/events` 使用 Last-Event-ID 续读事件。暂停仍消耗总期限，取消不会撤销已有外部操作。出现 reconciliation_required 请停止自动化并核查外部系统。

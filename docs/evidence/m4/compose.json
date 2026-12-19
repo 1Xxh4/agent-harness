@@ -1,0 +1,39 @@
+[
+  {
+    "id": "55893bc5-14df-4a48-ac51-3c42b068e2b9",
+    "attempt_count": 2,
+    "tool_calls": 1,
+    "status": "succeeded",
+    "result": "计算结果为 {\"result\": {\"pinned\": true}}",
+    "submits": 2,
+    "unique_ids": 1,
+    "workers": [
+      "16ca1f6745eb-9cce286e",
+      "e1405d147d46-63669b4a"
+    ]
+  },
+  {
+    "id": "7241199f-b23b-4912-9899-42358abd12ab",
+    "attempt_count": 1,
+    "tool_calls": 1,
+    "status": "succeeded",
+    "result": "计算结果为 {\"result\": \"paper\"}",
+    "submits": 2,
+    "unique_ids": 1,
+    "workers": [
+      "e1405d147d46-63669b4a"
+    ]
+  },
+  {
+    "id": "b15cab45-d704-4774-8960-8a02d37ce519",
+    "attempt_count": 1,
+    "tool_calls": 1,
+    "status": "succeeded",
+    "result": "计算结果为 {\"result\": 42}",
+    "submits": 2,
+    "unique_ids": 1,
+    "workers": [
+      "16ca1f6745eb-9cce286e"
+    ]
+  }
+]

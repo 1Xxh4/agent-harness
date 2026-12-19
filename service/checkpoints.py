@@ -82,6 +82,45 @@ class Journal:
                 if t.tool_calls >= 12:
                     release(db, t, "failed", stamp, "tool_limit")
                     return True
+                from sqlalchemy import select
+
+                from service.approvals import pin
+                from service.schema import Approval
+
+                policy = event["policy"]
+                record(
+                    db,
+                    t,
+                    {
+                        "kind": "policy",
+                        "name": row.name,
+                        "logical_id": row.logical_id,
+                        **policy,
+                    },
+                    stamp,
+                )
+                item = state["batch"][0]
+                if row.name != event["name"] or item["logical_id"] != row.logical_id:
+                    release(db, t, "failed", stamp, "approval_mismatch")
+                    return True
+                if policy["decision"] == "REQUIRE_APPROVAL":
+                    if not pin(self.queue, db, t, stamp, item, policy):
+                        if t.status == "waiting_approval":
+                            cp.position = "waiting_approval"
+                        cp.updated_at = stamp
+                        return True
+                    state.setdefault("receipts", {})[row.logical_id] = json.dumps(
+                        {"result": {"pinned": True}}
+                    )
+                elif db.scalar(
+                    select(Approval).filter_by(task_id=uid, logical_id=row.logical_id)
+                ):
+                    release(db, t, "failed", stamp, "approval_mismatch")
+                    return True
+                elif policy["decision"] == "DENY" and policy["error"] == "tool_denied":
+                    row.status = "failed"
+                    release(db, t, "failed", stamp, "tool_denied")
+                    return True
                 state["keyed_inflight"] = state["batch"][0]["keyed"]
                 row.status = "executing"
                 t.tool_calls += 1

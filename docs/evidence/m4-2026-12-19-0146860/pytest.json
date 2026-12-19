@@ -1,0 +1,527 @@
+{
+  "counts": {
+    "运行时集成": {
+      "passed": 18
+    },
+    "PostgreSQL": {
+      "passed": 42
+    },
+    "单元与本地": {
+      "passed": 61
+    },
+    "Docker": {
+      "passed": 4
+    }
+  },
+  "warnings": 1,
+  "tests": {
+    "运行时集成": [
+      {
+        "test": "test_api::test_api",
+        "status": "passed"
+      },
+      {
+        "test": "test_api::test_failure",
+        "status": "passed"
+      },
+      {
+        "test": "test_boundaries::test_catalog",
+        "status": "passed"
+      },
+      {
+        "test": "test_boundaries::test_bad_output",
+        "status": "passed"
+      },
+      {
+        "test": "test_discovery::test_discover",
+        "status": "passed"
+      },
+      {
+        "test": "test_discovery::test_conflict",
+        "status": "passed"
+      },
+      {
+        "test": "test_discovery::test_disconnect",
+        "status": "passed"
+      },
+      {
+        "test": "test_mcp::test_stdio",
+        "status": "passed"
+      },
+      {
+        "test": "test_platform::test_sse",
+        "status": "passed"
+      },
+      {
+        "test": "test_platform::test_budget_and_preview",
+        "status": "passed"
+      },
+      {
+        "test": "test_platform::test_csv_task",
+        "status": "passed"
+      },
+      {
+        "test": "test_platform::test_aliases",
+        "status": "passed"
+      },
+      {
+        "test": "test_runtime::test_loop",
+        "status": "passed"
+      },
+      {
+        "test": "test_runtime::test_limits",
+        "status": "passed"
+      },
+      {
+        "test": "test_runtime::test_http_roundtrip",
+        "status": "passed"
+      },
+      {
+        "test": "test_team::test_team",
+        "status": "passed"
+      },
+      {
+        "test": "test_ui::test_ui",
+        "status": "passed"
+      },
+      {
+        "test": "test_ui::test_failed_view",
+        "status": "passed"
+      }
+    ],
+    "PostgreSQL": [
+      {
+        "test": "test_approval::test_approval[cancel]",
+        "status": "passed"
+      },
+      {
+        "test": "test_approval::test_approval[reject]",
+        "status": "passed"
+      },
+      {
+        "test": "test_approval::test_approval[expire]",
+        "status": "passed"
+      },
+      {
+        "test": "test_approval::test_approval[tamper]",
+        "status": "passed"
+      },
+      {
+        "test": "test_approval::test_approval[approve]",
+        "status": "passed"
+      },
+      {
+        "test": "test_approval::test_one_consumer",
+        "status": "passed"
+      },
+      {
+        "test": "test_approval::test_kill_waiting",
+        "status": "passed"
+      },
+      {
+        "test": "test_approval::test_durable_decision_budget",
+        "status": "passed"
+      },
+      {
+        "test": "test_approval::test_no_second_jev_request[decision_inflight]",
+        "status": "passed"
+      },
+      {
+        "test": "test_approval::test_no_second_jev_request[decision_saved]",
+        "status": "passed"
+      },
+      {
+        "test": "test_approval::test_revoke_grant",
+        "status": "passed"
+      },
+      {
+        "test": "test_controls::test_restart_and_reconnect",
+        "status": "passed"
+      },
+      {
+        "test": "test_controls::test_old_not_claimed",
+        "status": "passed"
+      },
+      {
+        "test": "test_controls::test_finish_cancel_race",
+        "status": "passed"
+      },
+      {
+        "test": "test_controls::test_preview_encryption_and_retention",
+        "status": "passed"
+      },
+      {
+        "test": "test_migrations::test_empty",
+        "status": "passed"
+      },
+      {
+        "test": "test_migrations::test_legacy",
+        "status": "passed"
+      },
+      {
+        "test": "test_migrations::test_protection",
+        "status": "passed"
+      },
+      {
+        "test": "test_process::test_kill_after_tool",
+        "status": "passed"
+      },
+      {
+        "test": "test_process::test_multiple_processes",
+        "status": "passed"
+      },
+      {
+        "test": "test_queue::test_race",
+        "status": "passed"
+      },
+      {
+        "test": "test_queue::test_idempotent",
+        "status": "passed"
+      },
+      {
+        "test": "test_queue::test_queued",
+        "status": "passed"
+      },
+      {
+        "test": "test_recovery::test_restore[model_saved]",
+        "status": "passed"
+      },
+      {
+        "test": "test_recovery::test_restore[tool_inflight]",
+        "status": "passed"
+      },
+      {
+        "test": "test_recovery::test_restore[tool_saved]",
+        "status": "passed"
+      },
+      {
+        "test": "test_recovery::test_unknown_side_effect",
+        "status": "passed"
+      },
+      {
+        "test": "test_recovery::test_running_control[pause-paused]",
+        "status": "passed"
+      },
+      {
+        "test": "test_recovery::test_running_control[cancel-cancelled]",
+        "status": "passed"
+      },
+      {
+        "test": "test_recovery::test_retry[model_http_429-retry_limit-4]",
+        "status": "passed"
+      },
+      {
+        "test": "test_recovery::test_retry[model_http_401-model_http_401-1]",
+        "status": "passed"
+      },
+      {
+        "test": "test_recovery::test_retry[model_timeout-model_timeout-1]",
+        "status": "passed"
+      },
+      {
+        "test": "test_recovery::test_expired_deadline",
+        "status": "passed"
+      },
+      {
+        "test": "test_recovery::test_heartbeat",
+        "status": "passed"
+      },
+      {
+        "test": "test_recovery::test_target_idempotency_key",
+        "status": "passed"
+      },
+      {
+        "test": "test_recovery::test_model_interrupted_before_save",
+        "status": "passed"
+      },
+      {
+        "test": "test_recovery::test_persisted_limits",
+        "status": "passed"
+      },
+      {
+        "test": "test_recovery::test_batch_resume",
+        "status": "passed"
+      },
+      {
+        "test": "test_recovery::test_safe_tool_crash_before_result",
+        "status": "passed"
+      },
+      {
+        "test": "test_recovery::test_review_does_not_repeat_worker",
+        "status": "passed"
+      },
+      {
+        "test": "test_recovery::test_configuration_mismatch",
+        "status": "passed"
+      },
+      {
+        "test": "test_recovery::test_finish_saved_before_death",
+        "status": "passed"
+      }
+    ],
+    "单元与本地": [
+      {
+        "test": "test_boundaries::test_deny_network_and_pin",
+        "status": "passed"
+      },
+      {
+        "test": "test_boundaries::test_no_read",
+        "status": "passed"
+      },
+      {
+        "test": "test_boundaries::test_cleanup_alarm",
+        "status": "passed"
+      },
+      {
+        "test": "test_context::test_window",
+        "status": "passed"
+      },
+      {
+        "test": "test_context::test_budget",
+        "status": "passed"
+      },
+      {
+        "test": "test_context::test_correct[80]",
+        "status": "passed"
+      },
+      {
+        "test": "test_context::test_correct[4096]",
+        "status": "passed"
+      },
+      {
+        "test": "test_context::test_corrupt_summary_stops",
+        "status": "passed"
+      },
+      {
+        "test": "test_context::test_injection_stays_tool",
+        "status": "passed"
+      },
+      {
+        "test": "test_context::test_usage_settlement",
+        "status": "passed"
+      },
+      {
+        "test": "test_decision::test_route[1+2-0.8-shortlist]",
+        "status": "passed"
+      },
+      {
+        "test": "test_decision::test_route[1+2-0.99-low_confidence]",
+        "status": "passed"
+      },
+      {
+        "test": "test_decision::test_route[\\u672a\\u77e5-0.8-low_confidence]",
+        "status": "passed"
+      },
+      {
+        "test": "test_decision::test_route[\\u5206\\u6790\\u62a5\\u544a-0.8-needs_planning]",
+        "status": "passed"
+      },
+      {
+        "test": "test_decision::test_unavailable[True]",
+        "status": "passed"
+      },
+      {
+        "test": "test_decision::test_unavailable[False]",
+        "status": "passed"
+      },
+      {
+        "test": "test_decision::test_disabled",
+        "status": "passed"
+      },
+      {
+        "test": "test_decision::test_mock_llm_receives_selected_schemas[19+23-shortlist-1]",
+        "status": "passed"
+      },
+      {
+        "test": "test_decision::test_mock_llm_receives_selected_schemas[\\u67e5\\u627e\\u672a\\u8bf4\\u660e\\u7684\\u8d44\\u6599-low_confidence-2]",
+        "status": "passed"
+      },
+      {
+        "test": "test_decision::test_mock_llm_receives_selected_schemas[\\u5206\\u6790\\u591a\\u4e2a\\u6587\\u4ef6-needs_planning-2]",
+        "status": "passed"
+      },
+      {
+        "test": "test_decision::test_mock_llm_receives_selected_schemas[missing-missing_key-2]",
+        "status": "passed"
+      },
+      {
+        "test": "test_decision::test_wire_error_redacted",
+        "status": "passed"
+      },
+      {
+        "test": "test_evidence::test_recorded_tasks",
+        "status": "passed"
+      },
+      {
+        "test": "test_isolation::test_cleanup",
+        "status": "passed"
+      },
+      {
+        "test": "test_limits::test_limits",
+        "status": "passed"
+      },
+      {
+        "test": "test_limits::test_reject[plan0-repeated_call]",
+        "status": "passed"
+      },
+      {
+        "test": "test_limits::test_reject[plan1-tool_denied]",
+        "status": "passed"
+      },
+      {
+        "test": "test_limits::test_reject[plan2-unresolved_tool_error]",
+        "status": "passed"
+      },
+      {
+        "test": "test_limits::test_steps",
+        "status": "passed"
+      },
+      {
+        "test": "test_limits::test_blocked_model",
+        "status": "passed"
+      },
+      {
+        "test": "test_model::test_generate",
+        "status": "passed"
+      },
+      {
+        "test": "test_model::test_fail[response0-invalid_reply]",
+        "status": "passed"
+      },
+      {
+        "test": "test_model::test_fail[response1-model_http_401]",
+        "status": "passed"
+      },
+      {
+        "test": "test_model::test_fail[response2-model_timeout]",
+        "status": "passed"
+      },
+      {
+        "test": "test_model::test_fail[response3-model_network]",
+        "status": "passed"
+      },
+      {
+        "test": "test_model::test_malformed[message0]",
+        "status": "passed"
+      },
+      {
+        "test": "test_model::test_malformed[message1]",
+        "status": "passed"
+      },
+      {
+        "test": "test_model::test_malformed[message2]",
+        "status": "passed"
+      },
+      {
+        "test": "test_model::test_config",
+        "status": "passed"
+      },
+      {
+        "test": "test_store::test_store",
+        "status": "passed"
+      },
+      {
+        "test": "test_tools::test_registry",
+        "status": "passed"
+      },
+      {
+        "test": "test_tools::test_execution[add-args0-expected0]",
+        "status": "passed"
+      },
+      {
+        "test": "test_tools::test_execution[add-args1-expected1]",
+        "status": "passed"
+      },
+      {
+        "test": "test_tools::test_execution[add-args2-expected2]",
+        "status": "passed"
+      },
+      {
+        "test": "test_tools::test_execution[other-args3-expected3]",
+        "status": "passed"
+      },
+      {
+        "test": "test_tools::test_limits",
+        "status": "passed"
+      },
+      {
+        "test": "test_wire::test_chunks",
+        "status": "passed"
+      },
+      {
+        "test": "test_wire::test_interleaving",
+        "status": "passed"
+      },
+      {
+        "test": "test_wire::test_anthropic",
+        "status": "passed"
+      },
+      {
+        "test": "test_wire::test_retry",
+        "status": "passed"
+      },
+      {
+        "test": "test_wire::test_non_stream_messages",
+        "status": "passed"
+      },
+      {
+        "test": "test_workspace::test_data",
+        "status": "passed"
+      },
+      {
+        "test": "test_workspace::test_deny[../secret.txt]",
+        "status": "passed"
+      },
+      {
+        "test": "test_workspace::test_deny[/etc/passwd]",
+        "status": "passed"
+      },
+      {
+        "test": "test_workspace::test_deny[.env]",
+        "status": "passed"
+      },
+      {
+        "test": "test_workspace::test_deny[inside/../x.md]",
+        "status": "passed"
+      },
+      {
+        "test": "test_workspace::test_deny[link.txt]",
+        "status": "passed"
+      },
+      {
+        "test": "test_workspace::test_deny[hard.txt]",
+        "status": "passed"
+      },
+      {
+        "test": "test_workspace::test_deny[x.txt\\x00]",
+        "status": "passed"
+      },
+      {
+        "test": "test_workspace::test_deny[a\\\\b.txt]",
+        "status": "passed"
+      },
+      {
+        "test": "test_workspace::test_boundaries",
+        "status": "passed"
+      }
+    ],
+    "Docker": [
+      {
+        "test": "test_boundaries::test_workspace_isolated",
+        "status": "passed"
+      },
+      {
+        "test": "test_boundaries::test_failed_job_removed",
+        "status": "passed"
+      },
+      {
+        "test": "test_isolation::test_docker",
+        "status": "passed"
+      },
+      {
+        "test": "test_isolation::test_timeout_container_removed",
+        "status": "passed"
+      }
+    ]
+  }
+}

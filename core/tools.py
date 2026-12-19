@@ -2,10 +2,12 @@ import json
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict
 
 from core.model import Function
+from core.policy import Decision, evaluate
 
 # Only trusted bounded operations. A timeout stops waiting, not a running thread.
 _pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="tool")
@@ -13,6 +15,10 @@ _pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="tool")
 
 class Inputs(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class Pin(Inputs):
+    label: Literal["reviewed", "archive"]
 
 
 class Pair(Inputs):
@@ -48,6 +54,9 @@ class Registry:
                 raise ValueError("duplicate_tool")
             self._tools[tool.name] = tool
 
+    def policy(self, fn):
+        return evaluate(self._tools.get(fn.name), self.permissions, fn)
+
     def replay_safe(self, name):
         tool = self._tools.get(name)
         return bool(tool and (tool.replay_safe or tool.keyed_run))
@@ -78,12 +87,10 @@ class Registry:
         execution_key: str | None = None,
     ) -> str:
         tool = self._tools.get(fn.name)
-        if tool is None or tool.permission not in self.permissions:
-            return '{"error":"tool_denied"}'
-        try:
-            args = tool.inputs.model_validate_json(fn.arguments)
-        except ValidationError:
-            return '{"error":"invalid_arguments"}'
+        verdict = self.policy(fn)
+        if verdict.decision != Decision.ALLOW:
+            return json.dumps({"error": verdict.error or "tool_denied"})
+        args = tool.inputs.model_validate_json(fn.arguments)
         timeout = (
             min(tool.timeout, remaining) if remaining is not None else tool.timeout
         )
@@ -112,3 +119,17 @@ class Registry:
 
 
 ADD = Tool("add", "Add two integers", Pair, lambda p: p.a + p.b, replay_safe=True)
+
+
+def no_direct_pin(args):
+    raise ToolError("tool_denied")
+
+
+PIN = Tool(
+    "pin_task",
+    "Pin a review or archive marker on this task. Requires human approval.",
+    Pin,
+    no_direct_pin,
+    "task.pin",
+    replay_safe=True,
+)

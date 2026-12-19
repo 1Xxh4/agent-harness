@@ -12,6 +12,7 @@ from uuid import uuid4
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from core.context import ContextManager
 from core.model import ModelClient
 from core.runtime import Agent, Limit
 from core.team import review_prompt
@@ -68,6 +69,22 @@ class Worker:
                     or task.model_alias not in self.models
                 ):
                     raise Limit("config_changed")
+                if state.get("decision_pending") and not state.get("decision"):
+                    state["decision"] = {
+                        "candidate": None,
+                        "mode": "unknown",
+                        "reason": "decision_outcome_unknown",
+                    }
+                    state.pop("decision_pending")
+                    save(
+                        "decision_saved",
+                        state,
+                        {
+                            "kind": "decision",
+                            "possible_duplicate_cost": True,
+                            **state["decision"],
+                        },
+                    )
                 model = self.models[task.model_alias]
                 if isinstance(model, ModelClient):
                     model = copy(model)
@@ -79,7 +96,10 @@ class Worker:
                         self.registry if state["role"] == "worker" else Registry()
                     )
                     agent = Agent(
-                        model, registry, deadline_seconds=deadline - time.monotonic()
+                        model,
+                        registry,
+                        context=ContextManager.configured(task.model_alias),
+                        deadline_seconds=deadline - time.monotonic(),
                     )
                     result = agent.run(
                         state["prompt"],
@@ -91,6 +111,12 @@ class Worker:
                         break
                     prompt = review_prompt(state["prompt"], result)
                     state = {
+                        **{
+                            k: state[k]
+                            for k in ("charged", "actual", "unknown", "decision")
+                            if k in state
+                        },
+                        "worker_messages": state["messages"],
                         "role": "reviewer",
                         "prompt": prompt,
                         "task_id": task.task_id,

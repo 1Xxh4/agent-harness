@@ -54,15 +54,29 @@ def settings_version():
             "RUNTIME_REVISION",
         )
     ]
+    for key in (
+        "MODEL",
+        "JEV_ENABLED",
+        "JEV_MODEL",
+        "JEV_FIXTURE",
+        "JEV_THRESHOLD",
+        "CONTEXT_PROFILES",
+        "ALLOW_PIN",
+        "MCP_DISABLED",
+        "APPROVAL_TTL",
+        "ENABLE_SANDBOX",
+    ):
+        if os.getenv(key):
+            values.append((key, os.environ[key]))
     return VERSION + "-" + hashlib.sha256(repr(values).encode()).hexdigest()[:16]
 
 
 async def resources(model=None):
     from pathlib import Path
 
-    from core.mcp_client import discover
+    from core.mcp_client import catalog, disabled, discover
     from core.runtime import Offline
-    from core.tools import ADD, Registry
+    from core.tools import ADD, Registry, ToolError
     from core.workspace import TEXT_STATS, workspace_tools
 
     models = (
@@ -72,6 +86,11 @@ async def resources(model=None):
     )
     tools = [ADD, TEXT_STATS]
     permissions = {"compute"}
+    if os.getenv("ALLOW_PIN") == "1":
+        from core.tools import PIN
+
+        tools.append(PIN)
+        permissions.add("task.pin")
     if os.getenv("WORKSPACE_ROOT"):
         root = Path(os.environ["WORKSPACE_ROOT"])
         if (
@@ -84,6 +103,20 @@ async def resources(model=None):
         tools.extend(workspace_tools(root))
         permissions.add("workspace.read")
     if os.getenv("ENABLE_MCP") == "1":
-        tools.extend(await discover())
-        permissions.add("mcp.add")
+        for alias, permission, discover_fn in [
+            ("mcp_add", "mcp.add", discover),
+            ("catalog_lookup", "catalog.read", catalog),
+        ]:
+            if disabled(alias):
+                continue
+            try:
+                tools.extend(await discover_fn())
+            except ToolError:
+                continue
+            permissions.add(permission)
+    if os.getenv("ENABLE_SANDBOX") == "1":
+        from core.isolation import SANDBOX
+
+        tools.append(SANDBOX)
+        permissions.add("sandbox.add")
     return models, Registry(*tools, permissions=frozenset(permissions))

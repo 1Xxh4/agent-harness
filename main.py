@@ -1,6 +1,7 @@
 import argparse
 import os
 
+from core.context import ContextManager
 from core.model import ModelClient, ModelError
 from core.runtime import Agent, Limit, Offline
 from core.tools import ADD, Registry
@@ -35,7 +36,15 @@ def main() -> None:
             from core.isolation import ISOLATED_ADD
 
             tool = ISOLATED_ADD
-        print("Agent:", Agent(model, Registry(tool)).run(args.prompt or input("You: ")))
+        print(
+            "Agent:",
+            Agent(
+                model,
+                Registry(tool),
+                context=ContextManager.configured(args.model or "offline"),
+                decisions=not args.offline,
+            ).run(args.prompt or input("You: ")),
+        )
     except (ModelError, Limit, ValueError) as exc:
         raise SystemExit(str(exc)) from None
 

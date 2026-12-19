@@ -11,6 +11,8 @@ url = os.getenv("HARNESS_API", "http://127.0.0.1:8000").rstrip("/")
 def request(path, data=None):
     try:
         headers = {}
+        if "/approvals/" in path:
+            headers["X-Harness-Action"] = "review"
         if path == "/tasks" and data:
             headers["Idempotency-Key"] = st.session_state.setdefault(
                 "submission", str(uuid4())
@@ -36,7 +38,21 @@ models = health.get("models", ["offline"])
 selected = st.sidebar.selectbox("模型", models)
 st.sidebar.caption("可用工具 · " + ", ".join(health.get("tools", [])))
 st.sidebar.title("Agent Harness")
-st.sidebar.caption("离线 · 整数加法" if mode == "offline" else "在线 · 模型已配置")
+st.sidebar.caption(
+    "离线 · 确定性测试模型" if mode == "offline" else "在线 · 模型已配置"
+)
+if health.get("approvals"):
+    st.sidebar.caption(
+        "决策模式 · "
+        + health["decision_mode"]
+        + ("（测试替身）" if health["decision_mode"] == "fixture" else "")
+    )
+    st.sidebar.subheader("待审批")
+    for item in request("/approvals"):
+        if st.sidebar.button(
+            item["summary"] + " · " + item["task_id"][:8], key=item["approval_id"]
+        ):
+            st.session_state.current = item["task_id"]
 st.sidebar.subheader("最近任务")
 if st.sidebar.button("刷新列表"):
     st.rerun()
@@ -49,6 +65,10 @@ with st.form("submit"):
     prompt = st.text_area(
         "任务内容", value="19 + 23" if mode == "offline" else "", max_chars=4000
     )
+    if mode == "offline":
+        st.caption(
+            "离线命令 · 19 + 23 / read 文件名 / pin reviewed / catalog A1 / sandbox 19+23（需对应工具）"
+        )
     review = st.checkbox("由第二个 Agent 复核回答", disabled=mode == "offline")
     if st.form_submit_button("运行任务", type="primary"):
         if prompt.strip():
@@ -70,6 +90,7 @@ def monitor():
         "running",
         "pause_requested",
         "cancel_requested",
+        "waiting_approval",
         "recovery_pending",
     }
     if active != st.session_state.get("watching", False):
@@ -104,6 +125,7 @@ def monitor():
             "running",
             "paused",
             "pause_requested",
+            "waiting_approval",
             "recovery_pending",
         ):
             actions.append(("取消", "cancel"))
@@ -134,6 +156,48 @@ def monitor():
     g.metric(
         "结束原因", task["error"] or (events[-1].get("reason", "—") if events else "—")
     )
+    for item in task.get("approvals", []):
+        with st.container(border=True):
+            st.subheader("操作审批 · " + item["status"])
+            st.text(
+                f"{item['tool_name']} · {item['summary']} · {item['resource']} · 风险 {item['risk']} · {item['policy_version']}"
+            )
+            st.caption(
+                f"仅写入当前任务标记 · 到期 {item['expires_at']} · {item['digest'][:16]}"
+            )
+            if item["status"] == "pending" and status == "waiting_approval":
+                for col, label, op in zip(
+                    st.columns(2), ["批准", "拒绝"], ["approve", "reject"], strict=True
+                ):
+                    if col.button(label, key=op + item["approval_id"]):
+                        request(
+                            f"/tasks/{task['id']}/approvals/{item['approval_id']}/{op}",
+                            {},
+                        )
+                        st.rerun()
+    for e in events:
+        if e["kind"] == "decision":
+            st.text(
+                f"决策 {e['mode']} · {e.get('task_type', '—')} · 候选 {e.get('candidate') or '全量'} · 置信度 {e.get('confidence', '未知')} · 路由 {e['reason']}"
+            )
+            if e.get("usage") and e["mode"] == "jev":
+                st.caption(
+                    f"Jev 用量 · 输入 {e['usage']['input_tokens']} · 输出 {e['usage']['output_tokens']}"
+                )
+        elif e["kind"] == "policy":
+            st.text(
+                f"策略 {e['decision']} · {e['name']} · 风险 {e['risk']} · {e['resource']}"
+            )
+        elif e["kind"] == "tool_end" and e["name"] == "sandbox_add":
+            st.text("Docker 固定作业 · " + e["status"])
+        elif e["kind"] == "model" and "estimated" in e:
+            st.caption(
+                f"第 {e['step']} 轮 · 估算输入 {e['estimated']}（工具 {e['schema_tokens']}） · 输出与推理预留 {e['reserved']} · 请求时累计 {e['charged']} / {e['task_budget']}"
+            )
+            if e["sources"] or e["removed"]:
+                st.text(
+                    f"压缩 {e['version']} · {e['before']} → {e['bytes']} 字节 · 估算 Token {e['original_estimate']} → {e['estimated']}"
+                )
     if active and task.get("preview"):
         st.caption("生成中 · 临时文本")
         st.text(task["preview"])
@@ -144,7 +208,14 @@ def monitor():
     if events:
         st.subheader("执行时间线")
         st.dataframe(
-            [{k: v for k, v in e.items() if k != "result"} for e in events],
+            [
+                {
+                    k: v
+                    for k, v in e.items()
+                    if k not in {"result", "policy", "usage", "sources", "removed"}
+                }
+                for e in events
+            ],
             hide_index=True,
         )
         for e in events:

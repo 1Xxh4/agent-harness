@@ -45,7 +45,9 @@ def create_app(url=None, model=None, *, vault=None):
                 raise RuntimeError("PostgreSQL required")
             queue = Queue(store, vault or Vault())
             inspector = inspect(store.engine)
-            if not inspector.has_table("runtime_tasks"):
+            if not inspector.has_table("runtime_tasks") or not inspector.has_table(
+                "runtime_approvals"
+            ):
                 raise RuntimeError("run alembic upgrade head")
             api.state.legacy = inspector.has_table("harness_tasks")
             api.state.queue = queue
@@ -64,12 +66,44 @@ def create_app(url=None, model=None, *, vault=None):
     async def conflict(request, exc):
         return JSONResponse(status_code=409, content={"detail": str(exc)})
 
+    from core.decision.router import mode
+    from service import approvals
+    from service.schema import Approval
+
+    @api.get("/approvals")
+    def waiting():
+        with api.state.queue.store.sessions() as db:
+            return [
+                approvals.public(a)
+                for a in db.scalars(
+                    select(Approval)
+                    .filter_by(status="pending")
+                    .order_by(Approval.created_at)
+                )
+            ]
+
+    @api.post("/tasks/{key}/approvals/{aid}/{action}")
+    def decide(
+        key: str,
+        aid: str,
+        action: Literal["approve", "reject"],
+        x_harness_action: str = Header(),
+    ):
+        if x_harness_action != "review":
+            raise HTTPException(403, "approval_header_required")
+        try:
+            return approvals.decide(api.state.queue, key, aid, action)
+        except LookupError:
+            raise HTTPException(404, "unknown_approval") from None
+
     @api.get("/health")
     def health():
         with api.state.queue.store.engine.connect() as db:
             db.execute(text("SELECT 1"))
         return {
             "mode": "offline" if list(api.state.models) == ["offline"] else "live",
+            "decision_mode": mode(),
+            "approvals": True,
             "models": list(api.state.models),
             "tools": [s["function"]["name"] for s in api.state.registry.schemas()],
         }
@@ -165,6 +199,10 @@ def create_app(url=None, model=None, *, vault=None):
                             ).get("result")
             return {
                 **summary(t),
+                "approvals": [
+                    approvals.public(a)
+                    for a in db.scalars(select(Approval).filter_by(task_id=key))
+                ],
                 "updated_at": utc(t.updated_at),
                 "config_version": t.config_version,
                 "next_attempt_at": utc(t.available_at)

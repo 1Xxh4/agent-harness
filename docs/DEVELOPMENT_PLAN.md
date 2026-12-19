@@ -111,3 +111,18 @@
 | 3.4 / M3-07 | ui.py、service/api.py | 浏览器控制实测、API 重启和基于事件序号重连 |
 
 最新检查点原位更新，事件与执行尝试另表追加。没有历史任意版本回放。费用无单价来源，保留模型请求次数、已报告用量和潜在重复成本标记，不推算金额。目标端去重通过测试工具验证，未接真实外部写接口。M3 待人工签收。
+
+## M4 执行核对表
+
+本表使用本轮编号，早期 4.1 至 4.5 仅作历史规划。全部以 [M4 验收](M4_ACCEPTANCE.md)为准。
+
+| 任务 | 依赖及入口 | 验证 |
+|---|---|---|
+| 00 决策 | HTTPX、core/decision、Agent.run | test_decision，test_no_second_jev_request，待实网 |
+| 01 预算 | ContextManager、Journal、Worker | 预留、结算、崩溃后额度不重置 |
+| 02 上下文 | core/context.py | test_context 和 B 长文本，合成数值保持 |
+| 03 策略 | Registry.policy、core/policy.py | test_boundaries、test_workspace |
+| 04 审批 | Alembic 0002、service/approvals.py | test_approval，D 和 E 并发及恢复 |
+| 05 MCP | core/catalog_server.py、mcp_client.py | test_catalog 断开、重连、停用 |
+| 06 隔离 | core/isolation.py | test_isolation、test_boundaries 和 F |
+| 07 界面 | service/api.py、ui.py | Ego Lite 页面摘录和 API 交叉检查 |

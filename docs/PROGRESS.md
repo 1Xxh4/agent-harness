@@ -78,3 +78,17 @@ Streamlit AppTest 修正相对路径后通过。MCP stdio 子进程实测通过�
 项目所有者确认完成人工核验，授权发布 M3 基线。原验收记录中的 BLOCKED、失败和配置异常均保留，详见 [M3 验收报告](M3_ACCEPTANCE.md)。未新增截图或推断逐项人工结果。
 
 Codex 独立复跑 M1 至 M3 全量测试，使用临时 PostgreSQL 15 和 Docker。88 项通过，0 失败，0 跳过，1 条弃用警告。包括迁移、双 Worker 争抢与进程强制终止恢复。Ruff、格式、uv 锁文件和依赖兼容检查通过。未发起真实计费模型调用。M4 尚未开始。
+
+### 2026-12-18 M4 本地复测，等待所有者签收
+
+从 v0.2.0 创建 feat/m4-context-security，原 88 项先行通过。查阅 TypeSafe Swagger、OpenAPI 与 Quick start 后实现适配器。未找到项目或终端的 Jev 凭证，未请求付费服务。完成候选路由、上下文预算、权限审批、独立 MCP 目录和固定 Docker 作业验证。修正测试替身对 sandbox 命令的候选选择与离线提示。独立 Compose 数据卷迁移成功，两名 Worker 实际领取。旧 M3 数据库未迁移。
+
+最终 125 passed，0 跳过，1 条弃用警告。Ruff、73 文件格式、uv lock 与依赖兼容检查通过。页面摘录及已知限制见 [M4 验收](M4_ACCEPTANCE.md)。未提交、推送或开展 M5。
+
+### 2026-12-19 M4 独立复验
+
+基于未提交的 M4 工作区重新构建独立镜像并启动专用 PostgreSQL、API、UI 和两个 Worker。本轮 125 passed、0 failed、0 skipped、1 warning。Ego Lite 动作、审批恢复、回归及 API 与数据库对照已记录。真实 Jev 请求等待预算确认，当前 M4 工作区远程 CI 待验证。详见 [M4 独立复验](M4_ACCEPTANCE.md)。
+
+### 2026-12-19 M4 开发阶段结束
+
+所有者确认真实 Jev 调用和返回正常，同意结束 M4 开发阶段，无需重复人工签收。Codex 上次独立复验的真实 Jev 调用为 0 次，本轮没有增加真实模型调用。提交前在确认归属的独立测试环境另行复跑，125 项通过，0 失败，0 跳过，1 条弃用警告，用时 29.26 秒。详情见 [M4 验收报告](M4_ACCEPTANCE.md)。后续 M5 基线使用远端 feat/m4-context-security 实际提交 SHA，M4 本次交付范围为开发分支。

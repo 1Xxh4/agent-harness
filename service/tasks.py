@@ -80,6 +80,9 @@ def release(db, t, status, stamp, error=None):
     t.error = error
     t.updated_at = stamp
     if status in FINAL:
+        from service.approvals import end
+
+        end(db, t, stamp, "cancelled" if status == "cancelled" else "invalidated")
         t.expires_at = stamp + timedelta(hours=24)
     record(
         db,
@@ -187,6 +190,7 @@ class Queue:
                     or_(Task.available_at <= stamp, Task.deadline <= stamp),
                 ),
                 and_(Task.status.in_(ACTIVE), Task.lease_expires_at <= stamp),
+                and_(Task.status == "waiting_approval", Task.available_at <= stamp),
                 and_(Task.status == "paused", Task.deadline <= stamp),
             )
             t = db.scalar(
@@ -197,6 +201,12 @@ class Queue:
                 .with_for_update(skip_locked=True)
             )
             if not t:
+                return None
+            if t.status == "waiting_approval":
+                from service.approvals import end
+
+                end(db, t, stamp, "expired")
+                release(db, t, "failed", stamp, "approval_expired")
                 return None
             if t.status in ACTIVE:
                 close_attempt(db, t, "expired", stamp)
@@ -293,7 +303,7 @@ class Queue:
             if action == "cancel":
                 if status in ("cancelled", "cancel_requested"):
                     return t
-                if status in (*WAITING, "paused"):
+                if status in (*WAITING, "paused", "waiting_approval"):
                     release(db, t, "cancelled", stamp)
                     return t
                 if status not in ACTIVE:

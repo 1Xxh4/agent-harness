@@ -1,0 +1,6 @@
+{
+  "source": "current core.isolation.isolated_add with a fixed acceptance probe program",
+  "output_bytes": 66,
+  "reason": "output_limit",
+  "container_remaining": false
+}

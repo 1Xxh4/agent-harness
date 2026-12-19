@@ -3,7 +3,16 @@
 from datetime import datetime
 from typing import ClassVar
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, LargeBinary, String, Text
+from sqlalchemy import (
+    JSON,
+    DateTime,
+    ForeignKey,
+    Index,
+    LargeBinary,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -83,3 +92,25 @@ class TaskEvent(Base):
     task_id: Mapped[str] = mapped_column(ForeignKey(Task.task_id), primary_key=True)
     seq: Mapped[int] = mapped_column(primary_key=True)
     data: Mapped[dict] = mapped_column(JSON)
+
+
+class Approval(Base):
+    __tablename__ = "runtime_approvals"
+    approval_id: Mapped[str] = mapped_column(primary_key=True)
+    task_id: Mapped[str] = mapped_column(ForeignKey(Task.task_id))
+    logical_id: Mapped[str]
+    tool_name: Mapped[str]
+    summary: Mapped[str]
+    digest: Mapped[str]
+    resource: Mapped[str]
+    risk: Mapped[str]
+    policy_version: Mapped[str]
+    status: Mapped[str]
+    created_at: Mapped[datetime]
+    expires_at: Mapped[datetime]
+    decided_at: Mapped[datetime | None]
+    pinned_at: Mapped[datetime | None]
+    __table_args__ = (
+        Index("ix_approval_due", "status", "expires_at"),
+        UniqueConstraint("task_id", "logical_id"),
+    )

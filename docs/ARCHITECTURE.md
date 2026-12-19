@@ -235,3 +235,55 @@ flowchart LR
 `service/protection.py` 使用 AES-256-GCM、随机 nonce 和绑定任务/用途的附加认证数据。密钥由环境注入。输入只在加密检查点，答案、预览和工具结果单独加密，SQLAlchemy 隐藏绑定参数。API 不提供输入、原始工具参数或检查点正文，文本检索和读取结果只展示轨迹。最终回答、流式内容和允许展示的结构化结果仍可能含业务数据，只适合受信本地使用。
 
 终态后 24 小时停止提供内容。在线 Worker 在循环间隔约 30 秒扫描并按批清空过期密文。停机、积压可能延后物理清理。事件元数据、尝试、幂等摘要和旧库历史继续保留，备份另行管理。密钥丢失无法恢复。出现密文损坏、配置不一致、恢复预算耗尽或外部写结果未知时停止自动推进。
+
+## M4 运行架构
+
+```mermaid
+flowchart LR
+  UI[Streamlit] --> API[FastAPI]
+  API --> DB[(PostgreSQL)]
+  DB <-->|短事务与租约| W[Worker]
+  W --> Loop[Agent Loop]
+  Loop --> D[DecisionModel]
+  D --> J[Jev 或离线替身]
+  D -->|候选建议| C[ContextManager]
+  Loop --> C
+  C --> L[HTTPX 主模型或 Offline]
+  L --> P[参数和策略校验]
+  P --> R[工具注册表]
+  P -->|审批| A[Journal 和 Approval]
+  A --> DB
+  R --> F[授权工作区]
+  R --> M[固定 MCP stdio 服务]
+  R --> S[可选固定 Docker 作业]
+  Loop -->|加密检查点和事件| A
+```
+
+### 一轮执行与恢复
+
+```mermaid
+flowchart TD
+  Start[领取并校验配置] --> Load[加载受保护状态]
+  Load --> Has{已有决策或禁用}
+  Has -->|否| Route[预算预留后请求 Jev]
+  Route --> Save[保存结果或回退原因]
+  Save --> Build
+  Has -->|是| Build{上下文和任务余额足够}
+  Build -->|否| Stop[停止并记录原因]
+  Build -->|是| Infer[先记预留再请求主模型]
+  Infer --> Calls{工具调用}
+  Calls -->|无| End[保存结果]
+  Calls -->|有| Policy{确定性策略}
+  Policy -->|拒绝| Stop
+  Policy -->|允许| Tool[执行并保存配对结果]
+  Tool --> Build
+  Policy -->|需要批准| Wait[释放租约并等待]
+  Wait -->|批准后重新入队| Start
+  Wait -->|拒绝过期或取消| Stop
+  Policy -->|有效批准且复核一致| Pin[事务内消费并写标记]
+  Pin --> Tool
+```
+
+M3 队列、fencing token 与绝对期限继续生效。waiting_approval 可以转 queued、failed 或 cancelled。等待期间无租约，Worker 扫描到期记录，API 决定也核对数据库时间。批准只允许当前操作重新排队。任务行锁串行化审批与取消，唯一约束绑定任务和逻辑调用。已消费回执在崩溃接管时可读取。拒绝访问终止任务，普通参数错误可回传主模型纠正。
+
+加密检查点包含 decision、charged、actual、unknown、完整消息、未执行批次及操作回执。决策请求在途崩溃时保留预留并回退，避免再次计费。模型输入视图与原始消息分离。来源标识按角色和消息索引解析，复核时执行者历史保存在 worker_messages。事件记录压缩版本、来源、被裁剪位置和前后估算，不存原始内容。

@@ -13,7 +13,7 @@ services:
       retries: 20
   api:
     build: .
-    image: harness-m3:app
+    image: harness-m4:app
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     environment: &runtime
@@ -27,7 +27,15 @@ services:
       ANTHROPIC_BASE_URL: ${HARNESS_ANTHROPIC_BASE_URL:-}
       ANTHROPIC_AUTH_TOKEN: ${HARNESS_ANTHROPIC_AUTH_TOKEN:-}
       ANTHROPIC_API_KEY: ${HARNESS_ANTHROPIC_API_KEY:-}
-      ENABLE_MCP: "1"
+      ENABLE_MCP: ${ENABLE_MCP:-1}
+      MCP_DISABLED: ${MCP_DISABLED:-}
+      JEV_ENABLED: ${JEV_ENABLED:-0}
+      JEV_FIXTURE: ${JEV_FIXTURE:-0}
+      JEV_MODEL: ${JEV_MODEL:-jev-latest}
+      JEV_THRESHOLD: ${JEV_THRESHOLD:-0.8}
+      ALLOW_PIN: ${ALLOW_PIN:-0}
+      APPROVAL_TTL: ${APPROVAL_TTL:-120}
+      CONTEXT_PROFILES: ${CONTEXT_PROFILES:-}
       WORKSPACE_ROOT: /app/workspace
       API_KEY: ${API_KEY:-}
       BASE_URL: ${BASE_URL:-}
@@ -42,7 +50,7 @@ services:
       timeout: 3s
       retries: 20
   migrate:
-    image: harness-m3:app
+    image: harness-m4:app
     pull_policy: never
     command: ["alembic", "upgrade", "head"]
     environment:
@@ -51,11 +59,12 @@ services:
       db:
         condition: service_healthy
   worker:
-    image: harness-m3:app
+    image: harness-m4:app
     pull_policy: never
     command: ["python", "-m", "service.worker"]
     environment:
       <<: *runtime
+      TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-1}
       LEASE_SECONDS: ${LEASE_SECONDS:-15}
       OFFLINE_STEP_DELAY: ${OFFLINE_STEP_DELAY:-0}
@@ -65,7 +74,7 @@ services:
       db:
         condition: service_healthy
   ui:
-    image: harness-m3:app
+    image: harness-m4:app
     pull_policy: never
     command: ["streamlit", "run", "ui.py", "--server.address=0.0.0.0", "--server.headless=true", "--browser.gatherUsageStats=false"]
     ports:

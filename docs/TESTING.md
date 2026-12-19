@@ -129,3 +129,28 @@ docker compose --env-file .env.m3 -p harness-m3 exec -T db psql -U postgres -d h
 ### 迁移和回退
 
 备份数据库和数据密钥，停止旧写入，在副本上运行 `uv run alembic upgrade head`。比较历史行数、逐行摘要及新队列是否为空。M2 旧表保留，不会补造输入。若尚未创建 M3 任务，可在停写后演练 `uv run alembic downgrade base`。只要已有 M3 任务，降级脚本拒绝删表。此时保留 M3 数据和密钥，从备份另起副本核查，不在原库强制回退。
+
+## M4 回归与验收
+
+使用前述 M3_TEST_URL 指向可创建临时 schema 的专用 PostgreSQL。安装本地 python:3.14-slim 镜像并使用 cgroup v2。执行以下命令。
+
+```sh
+uv sync --locked
+uv lock --check
+uv pip check
+uv run ruff check .
+uv run ruff format --check .
+env -u MODEL -u TEST_DATABASE_URL -u WORKSPACE_ROOT -u ENABLE_MCP CHECK_DOCKER=1 uv run --locked python -m pytest -q -rs
+```
+
+必须核对跳过数。未设置 M3_TEST_URL 时无法验收锁、恢复和审批。GitHub CI 默认未启用 Docker 探针。tests/conftest.py 清除外部决策配置，使用 HTTPX MockTransport。test_decision 覆盖阈值、缺密钥、超时、畸形响应、401 和候选送入模拟主模型。test_context 对比压缩前后数值并验证工具配对和注入角色。test_approval 对同一记录并发批准，要求一次 200、三次 409，执行中断后 consumed 仅一次。
+
+按 README 启动，参照 [A 至 G](M4_ACCEPTANCE.md)。B 可在独立原生环境的授权目录创建 long.txt，首行为 sales total=42，后接 39 行 history: previous period。提交 read long.txt，在下一行追加 75 次 Keep the sales total unchanged. 和空格。比较第二轮估算和受限结果。C 输入 read ../private.txt。D 和 E 分别提交 pin reviewed 和 pin archive，先拒绝，再等待过期，最后在待审批时重启两个 Worker，核对摘要后批准。F 需要具备本机 Docker 权限的受信原生 Worker，默认 Compose 无该权限。G 在 OFFLINE_STEP_DELAY 大于零时进行。真实 Jev 验证另需凭证与付费授权。
+
+### 2026-12-19 独立验收记录
+
+新建隔离的 harness-m4v1218 项目，以独立配置和新卷启动服务。测试连接从该项目的实际端口解析，避免复用业务数据库。启用 M3_TEST_URL 与 CHECK_DOCKER 后全量 125 项通过。42 项真实 PostgreSQL、4 项真实 Docker、18 项运行时集成、61 项单元和本地验证。唯一警告来自 Starlette TestClient 的 HTTPX 弃用提示。[环境、截图和详细矩阵](M4_ACCEPTANCE.md)。
+
+### 2026-12-19 M4 提交前回归
+
+再次核对 harness-m4v1218 网络、专用卷、回环数据库端口及 Worker 只读挂载。测试用随机 Schema 和固定容器作业。uv sync --locked、uv lock --check、Ruff 和格式检查通过。本轮执行 125 passed、0 failed、0 skipped、1 warning，用时 29.26 秒。独立复测未发出真实 Jev 请求，所有者实测确认见 [M4 验收](M4_ACCEPTANCE.md)。本地回归与推送后针对提交 SHA 的远程 CI 分别核对。
